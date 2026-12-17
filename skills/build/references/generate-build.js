@@ -164,7 +164,7 @@ const writeBody = () => {
     const tests = list(criterion.unitTests).filter(nonEmpty).length;
     // A full SHA, bare: GitHub links it to the commit and shows it short.
     const shas = commitsOf(criterion.id);
-    md.push(`| ${criterion.id} | ${mentions(flat(wording[criterion.id]))} | ${shas.length ? shas.join(', ') : '—'} | ${tests ? `${tests} ${tests === 1 ? 'test' : 'tests'}` : 'next /unity:test'} |`);
+    md.push(`| ${criterion.id} | ${mentions(flat(wording[criterion.id]))} | ${shas.length ? shas.join(', ') : '—'} | ${tests ? `${tests} ${tests === 1 ? 'test' : 'tests'}` : 'next /honeybees:test'} |`);
   }
   md.push('');
   if (deviations.length) {

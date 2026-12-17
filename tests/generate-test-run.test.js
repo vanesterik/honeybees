@@ -15,7 +15,7 @@ const git = (cwd, args) => {
 
 // A repository with main and a test-run branch holding the given commits, oldest first.
 const repoWith = (subjects) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unity-test-run-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-test-run-'));
   git(dir, ['init', '-q', '-b', 'main']);
   git(dir, ['commit', '-q', '--allow-empty', '-m', 'Initial commit']);
   git(dir, ['checkout', '-q', '-b', 'test/20261109-1400']);
@@ -44,7 +44,7 @@ const failing = {
 };
 
 const generate = (data, { repo = repoWith(['Delete tests that repeat the unit tests', 'Add the plan flow']) } = {}) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unity-test-run-artifacts-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-test-run-artifacts-'));
   const dataPath = path.join(dir, 'test-run.json');
   fs.writeFileSync(dataPath, JSON.stringify(data));
   return { dir, repo, result: spawnSync('node', [generator, dataPath], { cwd: repo, encoding: 'utf8' }) };
@@ -64,7 +64,7 @@ const refusal = (data, options) => {
 
 test('the body starts with the marker and a ✅ Test heading when every test passed', () => {
   const lines = bodyFor(passing).split('\n');
-  assert.equal(lines[0], '<!-- unity:test-run -->');
+  assert.equal(lines[0], '<!-- honeybees:test-run -->');
   assert.equal(lines[1], '## ✅ Test');
 });
 

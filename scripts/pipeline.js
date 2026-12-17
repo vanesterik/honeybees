@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Pipeline helper for the design -> build -> review flow, and the manual /unity:test.
+// Pipeline helper for the design -> build -> review flow, and the manual /honeybees:test.
 // All GitHub access goes through the gh CLI (needs: gh auth refresh -s project).
-// Lives in the unity plugin; per-project settings are read from <project>/.claude/pipeline.json.
+// Lives in the honeybees plugin; per-project settings are read from <project>/.claude/pipeline.json.
 // Skills call it as: node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" <command>
 //
 //   pipeline.js init <owner> <project-number>   discover project/field/option IDs into .claude/pipeline.json
@@ -17,10 +17,10 @@
 //   pipeline.js status <issue> <Column>         move the issue's project item to a column
 //   pipeline.js port <issue>                    deterministic local port for this issue's test environment
 //   pipeline.js board [--markdown]              every board issue per column, with PR, latest result, next step and warnings, as JSON
-//                                               (--markdown: the overview /unity:status prints)
+//                                               (--markdown: the overview /honeybees:status prints)
 //   pipeline.js summary <issue> [--since <ISO time>] [--markdown]
 //                                               the build and review results posted since the time, with the column
-//                                               and next step, as JSON (--markdown: the summary /unity:ship prints)
+//                                               and next step, as JSON (--markdown: the summary /honeybees:ship prints)
 //   pipeline.js pointer <issue> <role> [--post] the one-line pointer to the role's latest output, for the issue timeline
 //                                               (--post: post it on the issue)
 //   pipeline.js merge <issue> [--check]         merge the PR with a rebase when approved on its head and CI is green
@@ -32,14 +32,14 @@
 //   pipeline.js resume                          what an autopilot run does with stories earlier runs stopped at, as JSON:
 //                                               the one to resume, the labels cleared, and the stories that block the run
 //   pipeline.js test-kinds [integration|e2e|both]
-//                                               the kinds of tests /unity:test writes, from the blocks in .claude/pipeline.json;
+//                                               the kinds of tests /honeybees:test writes, from the blocks in .claude/pipeline.json;
 //                                               with a choice, keep only those blocks and set test.writablePaths to match
 //   pipeline.js unit-command                   the quiet unit test command of .claude/pipeline.json (unit.quietCommand):
 //                                               failures and totals only; exit 1 when the project has none yet
 //   pipeline.js digest --since <time> [--stopped <issue>] [--blocked] [--markdown]
 //                                               what an autopilot run merged, where it stopped and what waits in Build, as JSON
-//                                               (--markdown: the digest /unity:autopilot prints)
-//   pipeline.js designs [--all]                 the latest design and criteria of the issues closed since the last /unity:test run
+//                                               (--markdown: the digest /honeybees:autopilot prints)
+//   pipeline.js designs [--all]                 the latest design and criteria of the issues closed since the last /honeybees:test run
 //                                               (its merged test/<stamp> PR), with that time, as JSON; --all: of every closed issue
 //   pipeline.js new-story --title <t> --body-file <f>
 //                                               create an issue and put it in Backlog; prints its number and URL as JSON
@@ -64,7 +64,7 @@ const currentBranch = () => git(['branch', '--show-current']) || git(['rev-parse
 const readConfig = () => (fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : {});
 
 const loadConfig = () => {
-  if (!fs.existsSync(configPath)) die(`Missing ${configPath}. Run /unity:init <owner> <project-number> in this project.`);
+  if (!fs.existsSync(configPath)) die(`Missing ${configPath}. Run /honeybees:init <owner> <project-number> in this project.`);
   return readConfig();
 };
 
@@ -155,7 +155,7 @@ const story = (arg) => {
   };
 };
 
-// When the last /unity:test run whose PR merged started, as an ISO time: the UTC stamp in its branch
+// When the last /honeybees:test run whose PR merged started, as an ISO time: the UTC stamp in its branch
 // name (test/20261105-1432), or the time its PR was opened when the branch is named otherwise. A story
 // closed while that run was going on is read by the next one. Null before the first merged run.
 const lastTestRun = (prs) => {
@@ -172,7 +172,7 @@ const lastTestRun = (prs) => {
 
 // What the shipped stories promise: the latest design of every issue closed as completed that has
 // one (not one closed as not planned or a duplicate), with its version and acceptance criteria, by
-// issue number. /unity:test tests against these. With a time, only the issues closed since then, so
+// issue number. /honeybees:test tests against these. With a time, only the issues closed since then, so
 // a run reads what shipped since the last one and not the whole project's history again.
 const shippedDesigns = (issues, since) => issues
   .filter((issue) => issue.state === 'CLOSED' && (!issue.stateReason || issue.stateReason === 'COMPLETED'))
@@ -271,7 +271,7 @@ const REVIEW_VERDICT = { '✅': 'APPROVE', '❌': 'CHANGES REQUESTED' };
 const reviewVerdict = (body = '') => REVIEW_VERDICT[headingIcon(body, 'Review')] || null;
 
 // A rework post: whose findings it answers and its counts, or null for any other post. A rework
-// of test findings is from before unity dropped the per-story test; it still reads as one.
+// of test findings is from before the plugin dropped the per-story test; it still reads as one.
 const reworkOf = (body = '') => {
   if (!/^##\s+Rework\s*$/m.test(body)) return null;
   const value = (name) => (body.match(new RegExp(`^\\*\\*${name}:\\*\\*\\s+(.+?)\\s*$`, 'm')) || [])[1] || null;
@@ -291,7 +291,7 @@ const outsidePaths = (files, prefixes) => files.filter((file) => !prefixes.some(
 // ---------- board overview ----------
 
 // The newest role result among the entries, with its status and commit: the review, or else
-// the build's PR body or rework comment. Test results from before unity dropped the per-story
+// the build's PR body or rework comment. Test results from before the plugin dropped the per-story
 // test are ignored.
 const latestResult = (entries) => {
   const review = latestRoleComment(entries, 'review');
@@ -306,13 +306,13 @@ const onHead = (latest, pr) => Boolean(latest && latest.commit && pr && pr.headS
 // The command to run next for an issue, from its column and its latest result.
 const nextStep = (issue) => {
   const { number, column, pr, latest } = issue;
-  if (column === 'Backlog' || column === 'Design') return `/unity:design ${number}`;
+  if (column === 'Backlog' || column === 'Design') return `/honeybees:design ${number}`;
   if (column === 'Review' && latest && latest.role === 'review' && latest.status === 'APPROVE' && onHead(latest, pr)) return 'ready to merge';
-  if (column === 'Build' || column === 'Review') return `/unity:ship ${number}`;
+  if (column === 'Build' || column === 'Review') return `/honeybees:ship ${number}`;
   return null;
 };
 
-// The branch of a /unity:test run, whose PR closes no issue on purpose.
+// The branch of a /honeybees:test run, whose PR closes no issue on purpose.
 const TEST_RUN_BRANCH = /^test\//;
 
 // What needs the developer's attention beyond the columns.
@@ -489,7 +489,7 @@ const formatChanges = ({ since, commits }) => {
   ].join('\n');
 };
 
-// The summary /unity:ship ends with, the same for the same results.
+// The summary /honeybees:ship ends with, the same for the same results.
 const formatSummary = ({ number, title, pr, column, next, results, changes }) => [
   `**#${number} ${title}**${pr ? ` · PR #${pr.number}` : ''}`,
   results.length ? results.map((result) => `- ${result.line} · ${result.url}`).join('\n') : 'No role posted a result in this run.',
@@ -568,7 +568,7 @@ const setStatus = (issueArg, column) => {
   console.log(`#${number} -> ${column}`);
 };
 
-// A new story in Backlog, for what /unity:test found: the issue, then its place on the board.
+// A new story in Backlog, for what /honeybees:test found: the issue, then its place on the board.
 const newStory = (title, bodyFile) => {
   if (!title || !bodyFile) die('Usage: pipeline.js new-story --title <title> --body-file <file>');
   if (!fs.existsSync(bodyFile)) die(`No such file: ${bodyFile}`);
@@ -661,7 +661,7 @@ const board = () => {
   return { columns: boardColumns(issues), warnings: boardWarnings({ issues, openPrs, mergedPrs, openIssues }) };
 };
 
-// The issues per column in board order. A column unity doesn't use (such as a Test column
+// The issues per column in board order. A column the plugin doesn't use (such as a Test column
 // left from before) and issues without a column follow, only when they hold issues.
 const boardColumns = (issues) => {
   const others = [...new Set(issues.map((issue) => issue.column).filter((name) => name && !COLUMNS.includes(name)))];
@@ -898,8 +898,8 @@ const formatStopComment = ({ number, reason, url, movedTo }) => [
   `**Autopilot stopped at #${number}:** ${reason}`,
   ...(url ? [url] : []),
   movedTo === 'Design'
-    ? `Moved to Design. Revise the design with /unity:design ${number}, or move the story back to Build to try it again as it is; the next /unity:autopilot continues from there.`
-    : `Move the story back to Build to try again, or finish it with /unity:ship ${number}; the next /unity:autopilot continues from there.`,
+    ? `Moved to Design. Revise the design with /honeybees:design ${number}, or move the story back to Build to try it again as it is; the next /honeybees:autopilot continues from there.`
+    : `Move the story back to Build to try again, or finish it with /honeybees:ship ${number}; the next /honeybees:autopilot continues from there.`,
 ].join('\n\n');
 
 const reworks = (issueArg, since) => {
@@ -969,7 +969,7 @@ const digestHeader = ({ merged, stopped, waiting, blocked }) => {
   return `**Autopilot · ${parts.join(' · ')}**`;
 };
 
-// The digest /unity:autopilot ends with, the same for the same run.
+// The digest /honeybees:autopilot ends with, the same for the same run.
 const formatDigest = ({ merged, stopped, waiting, blocked }) => [
   digestHeader({ merged, stopped, waiting, blocked }),
   ...(merged.length ? [`**Merged**\n${merged.map(formatMerged).join('\n')}`] : []),
@@ -1022,13 +1022,13 @@ const digest = (since, { stoppedArg, withBlocked } = {}) => {
 
 // ---------- test kinds ----------
 
-// The kinds of tests /unity:test writes. The blocks in .claude/pipeline.json are the record
-// of the choice /unity:init made: an "integration" block, an "e2e" block, or both.
+// The kinds of tests /honeybees:test writes. The blocks in .claude/pipeline.json are the record
+// of the choice /honeybees:init made: an "integration" block, an "e2e" block, or both.
 const TEST_KINDS = ['integration', 'e2e'];
 const testKindsOf = (config) => TEST_KINDS.filter((kind) => config && config[kind]);
 
 // The config with only the chosen kinds' blocks (a missing one comes from the template), and the
-// writable paths of /unity:test set to their directories plus artifacts/.
+// writable paths of /honeybees:test set to their directories plus artifacts/.
 const withTestKinds = (config, choice, template) => {
   const kinds = choice === 'both' ? TEST_KINDS : [choice];
   if (!kinds.every((kind) => TEST_KINDS.includes(kind))) throw new Error(`Choose integration, e2e or both; got "${choice}"`);
@@ -1054,7 +1054,7 @@ const testKinds = (choice) => {
 // ---------- the unit test command ----------
 
 // The form of the project's unit test command that prints only the failures and the totals, which
-// /unity:init records as unit.quietCommand, so a run costs the builder and the reviewer a few lines
+// /honeybees:init records as unit.quietCommand, so a run costs the builder and the reviewer a few lines
 // instead of the whole report. Null when it is missing, empty or still the template's <placeholder>.
 const unitCommand = (config) => {
   const command = config && config.unit && config.unit.quietCommand;
@@ -1063,7 +1063,7 @@ const unitCommand = (config) => {
   return trimmed && !/^<.*>$/.test(trimmed) ? trimmed : null;
 };
 
-const NO_UNIT_COMMAND = 'No quiet unit test command in .claude/pipeline.json (unit.quietCommand). Run the unit tests as the project\'s CLAUDE.md says, in the quietest form the runner has, and say in your report that /unity:init can record one.';
+const NO_UNIT_COMMAND = 'No quiet unit test command in .claude/pipeline.json (unit.quietCommand). Run the unit tests as the project\'s CLAUDE.md says, in the quietest form the runner has, and say in your report that /honeybees:init can record one.';
 
 // ---------- CLI ----------
 

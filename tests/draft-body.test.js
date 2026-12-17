@@ -11,7 +11,7 @@ const { prForIssue, closesIssue, latestResult, runResults, signOffs, boardWarnin
 const generator = path.join(__dirname, '..', 'skills', 'build', 'references', 'generate-build.js');
 
 const draftBody = () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unity-draft-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-draft-'));
   const storyPath = path.join(dir, 'story.json');
   fs.writeFileSync(storyPath, JSON.stringify({ number: 9, title: 'Greet in Dutch', designVersion: 1, criteria: [{ id: 'AC1', text: 'Greets in Dutch' }] }));
   const result = spawnSync('node', [generator, storyPath, '--draft'], { encoding: 'utf8' });
@@ -35,8 +35,8 @@ test('the draft PR is no build result: the board, the summary and the sign-offs 
 });
 
 test('a build that stopped before its handover is summarised as no result, with the PR', () => {
-  const summary = formatSummary({ number: 9, title: 'Greet in Dutch', pr: { number: 10 }, column: 'Build', next: '/unity:ship 9', results: runResults(entries) });
-  assert.equal(summary, '**#9 Greet in Dutch** · PR #10\n\nNo role posted a result in this run.\n\n**Column:** Build → `/unity:ship 9`');
+  const summary = formatSummary({ number: 9, title: 'Greet in Dutch', pr: { number: 10 }, column: 'Build', next: '/honeybees:ship 9', results: runResults(entries) });
+  assert.equal(summary, '**#9 Greet in Dutch** · PR #10\n\nNo role posted a result in this run.\n\n**Column:** Build → `/honeybees:ship 9`');
 });
 
 test('the draft PR raises no board warning for an issue on the board', () => {

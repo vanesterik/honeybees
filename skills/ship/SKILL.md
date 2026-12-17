@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Runs build and review on an issue one after the other, each as its own agent in a fresh context, for as long as each one moves the issue on. Starts from the issue's current column and stops at the first role that doesn't. Run manually as /unity:ship <issue>.
+description: Runs build and review on an issue one after the other, each as its own agent in a fresh context, for as long as each one moves the issue on. Starts from the issue's current column and stops at the first role that doesn't. Run manually as /honeybees:ship <issue>.
 disable-model-invocation: true
 allowed-tools: Agent, Bash
 ---
@@ -35,14 +35,14 @@ Then repeat until a step says stop:
 
    | Column | Action |
    | --- | --- |
-   | **Build** | Start the `unity:builder` agent. |
-   | **Review** | Start the `unity:reviewer` agent. |
-   | **Backlog** or **Design** | Stop: the design isn't approved yet. The next step is `/unity:design <n>`. |
+   | **Build** | Start the `honeybees:builder` agent. |
+   | **Review** | Start the `honeybees:reviewer` agent. |
+   | **Backlog** or **Design** | Stop: the design isn't approved yet. The next step is `/honeybees:design <n>`. |
    | **Done** | Stop: there is nothing left to do. |
 
    Start each agent with the prompt `Issue: <n>`, and wait for it to finish before you read the column again. Run one agent at a time.
 
-3. Stop after the reviewer, whatever its verdict, and when a role ran but the issue didn't move on to the next column (from Build to Review). Every role runs at most once per `/unity:ship`, so a review with blocking findings never starts a rework loop by itself.
+3. Stop after the reviewer, whatever its verdict, and when a role ran but the issue didn't move on to the next column (from Build to Review). Every role runs at most once per `/honeybees:ship`, so a review with blocking findings never starts a rework loop by itself.
 
 Don't do any of a role's work yourself, and don't run a role again when it stopped: a stop is for the developer to look at.
 

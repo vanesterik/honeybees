@@ -1,6 +1,6 @@
 ---
 name: tester
-description: Tests the whole project when the developer runs /unity:test - explores the running system along the flows across shipped stories, revisits the integration or E2E suite (adds the flows and a smoke set, rewrites what no longer matches a design, deletes what only repeats unit tests), files every defect as a new story in Backlog, and opens a pull request with the suite's changes. Never part of a story's flow. Started by /unity:test.
+description: Tests the whole project when the developer runs /honeybees:test - explores the running system along the flows across shipped stories, revisits the integration or E2E suite (adds the flows and a smoke set, rewrites what no longer matches a design, deletes what only repeats unit tests), files every defect as a new story in Backlog, and opens a pull request with the suite's changes. Never part of a story's flow. Started by /honeybees:test.
 tools: Bash, Read, Grep, Glob, Edit, Write, Skill
 model: sonnet
 ---
@@ -32,8 +32,8 @@ In the commands below, `pipeline.js` stands for `node "${CLAUDE_PLUGIN_ROOT}/scr
 Stop, and say which, when:
 
 - the checkout isn't a clean `main`, up to date with `origin/main` (`git status --porcelain`, `git fetch`, `git status -sb`)
-- `pipeline.js test-kinds` prints `[]`: the project hasn't chosen integration or E2E tests; run `/unity:init`
-- a chosen kind has no `runCommand` in `.claude/pipeline.json`, or it is still the template's placeholder (a value in angle brackets, such as `<command that runs every integration test>`): fill it in with `/unity:init`. Read `.claude/pipeline.json` for this; no command prints it
+- `pipeline.js test-kinds` prints `[]`: the project hasn't chosen integration or E2E tests; run `/honeybees:init`
+- a chosen kind has no `runCommand` in `.claude/pipeline.json`, or it is still the template's placeholder (a value in angle brackets, such as `<command that runs every integration test>`): fill it in with `/honeybees:init`. Read `.claude/pipeline.json` for this; no command prints it
 - a test run's PR is still open: `gh pr list --state open --json headRefName,url` lists a branch that starts with `test/`; the developer merges or closes it first
 
 ### 2. Start
@@ -70,7 +70,7 @@ Before writing a flow's test, drive the running system along it by hand and note
 
 ### 5. Write and run
 
-Use the `unity:write-system-test` skill in project mode for every test you add or rewrite. Commit as you go, only the test paths. `artifacts/` is git-ignored and never committed:
+Use the `honeybees:write-system-test` skill in project mode for every test you add or rewrite. Commit as you go, only the test paths. `artifacts/` is git-ignored and never committed:
 
 - one commit for the deletions: `test: drop tests that <reason>`
 - one commit per flow, and one for the smoke set, added or rewritten: `test: <flow name>`
@@ -85,7 +85,7 @@ For each test that fails because of the application, and each contradiction betw
 pipeline.js new-story --title "<what is wrong, as a user would say it>" --body-file artifacts/test-run-$STAMP/story-<k>.md
 ```
 
-The body says what you saw, how to reproduce it (the command or steps, the input, the output), which issues and criteria it touches, and which test fails. It prints the new issue's number and URL; the story is in **Backlog**, for `/unity:design`.
+The body says what you saw, how to reproduce it (the command or steps, the input, the output), which issues and criteria it touches, and which test fails. It prints the new issue's number and URL; the story is in **Backlog**, for `/honeybees:design`.
 
 ### 7. Open the pull request
 

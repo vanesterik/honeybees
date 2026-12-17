@@ -27,7 +27,7 @@ const story = { number: 9, design: '<!-- role:design v2 -->\n## Context\n...', d
 
 // Runs the generator on plan.md, with story.json next to it.
 const generate = ({ planText = plan, storyData = story } = {}) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unity-plan-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-plan-'));
   fs.writeFileSync(path.join(dir, 'plan.md'), planText);
   if (storyData) fs.writeFileSync(path.join(dir, 'story.json'), JSON.stringify(storyData));
   return { dir, result: spawnSync('node', [generator, path.join(dir, 'plan.md')], { encoding: 'utf8' }) };
@@ -93,7 +93,7 @@ test('it prints the path it wrote, the design version and the task count as JSON
 
 // A repository on a feature branch with the given number of commits since main.
 const repoWithCommits = (count) => {
-  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'unity-plan-repo-'));
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-plan-repo-'));
   const git = (...args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
   git('init', '-q', '-b', 'main');
   git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base');
@@ -103,7 +103,7 @@ const repoWithCommits = (count) => {
 };
 
 const handover = (commits) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unity-plan-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-plan-'));
   fs.writeFileSync(path.join(dir, 'plan.md'), plan);
   fs.writeFileSync(path.join(dir, 'story.json'), JSON.stringify(story));
   return spawnSync('node', [generator, path.join(dir, 'plan.md'), '--handover'], { cwd: repoWithCommits(commits), encoding: 'utf8' });

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Deterministic part of /unity:init: puts the per-project files in place.
+// Deterministic part of /honeybees:init: puts the per-project files in place.
 // Idempotent: never overwrites existing files, only adds what's missing.
 //
 //   node "${CLAUDE_SKILL_DIR}/../../scripts/init-project.js" [--check]
@@ -41,12 +41,18 @@ if (read('.claude/pipeline.json') === null) {
   write('.claude/pipeline.json', fs.readFileSync(path.join(templates, 'pipeline.json'), 'utf8'), 'created from template');
 }
 
-// 2. CLAUDE.md workflow section
+// 2. CLAUDE.md workflow section. A section from when the plugin was called unity is renamed
+// in place, so the values /honeybees:init wrote into it (test paths, commands) are kept.
 const section = fs.readFileSync(path.join(templates, 'CLAUDE.workflow.md'), 'utf8');
-const claudeMd = read('CLAUDE.md');
+let claudeMd = read('CLAUDE.md');
+const unitySection = /<!-- unity:workflow:start -->[\s\S]*?<!-- unity:workflow:end -->/;
+if (claudeMd !== null && unitySection.test(claudeMd)) {
+  claudeMd = claudeMd.replace(unitySection, (block) => block.replace(/\bunity(?=:|\))/g, 'honeybees'));
+  write('CLAUDE.md', claudeMd, 'workflow section renamed from unity');
+}
 if (claudeMd === null) {
   write('CLAUDE.md', `# ${path.basename(root)}\n\n${section}`, 'created with workflow section');
-} else if (!claudeMd.includes('<!-- unity:workflow:start -->')) {
+} else if (!claudeMd.includes('<!-- honeybees:workflow:start -->')) {
   write('CLAUDE.md', `${claudeMd.replace(/\s*$/, '')}\n\n${section}`, 'workflow section appended');
 }
 
@@ -54,19 +60,26 @@ if (claudeMd === null) {
 const gitignore = read('.gitignore');
 if (gitignore === null || !gitignore.split(/\r?\n/).some((line) => line.trim().replace(/^\//, '') === 'artifacts/')) {
   const base = gitignore === null ? '' : `${gitignore.replace(/\s*$/, '')}\n`;
-  write('.gitignore', `${base}\n# unity test evidence (local only)\nartifacts/\n`, gitignore === null ? 'created' : 'artifacts/ added');
+  write('.gitignore', `${base}\n# honeybees test evidence (local only)\nartifacts/\n`, gitignore === null ? 'created' : 'artifacts/ added');
 }
 
 // 4. .claude/settings.json: register the marketplace and enable the plugin for this repo
 const settingsRaw = read('.claude/settings.json');
 let settings = {};
 try { settings = settingsRaw ? JSON.parse(settingsRaw) : {}; } catch {
-  console.error('.claude/settings.json is not valid JSON; left untouched. Add the unity entries by hand.');
+  console.error('.claude/settings.json is not valid JSON; left untouched. Add the honeybees entries by hand.');
   settings = null;
 }
 if (settings) {
   const pluginKey = `${plugin.name}@${marketplace.name}`;
   let changed = false;
+  // The plugin was called unity: drop its entries, but only when they point at this repository's old name.
+  const legacy = settings.extraKnownMarketplaces && settings.extraKnownMarketplaces.unity;
+  if (repoMatch && legacy && legacy.source && legacy.source.repo === repoMatch[1].replace(/\/[^/]+$/, '/unity')) {
+    delete settings.extraKnownMarketplaces.unity;
+    if (settings.enabledPlugins) delete settings.enabledPlugins['unity@unity'];
+    changed = true;
+  }
   if (repoMatch) {
     settings.extraKnownMarketplaces = settings.extraKnownMarketplaces || {};
     if (!settings.extraKnownMarketplaces[marketplace.name]) {

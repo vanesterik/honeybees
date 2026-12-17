@@ -16,7 +16,7 @@ const stopped = {
     { role: 'review', line: '❌ Review CHANGES REQUESTED on `c3d4e5f`', url: 'u2' },
   ],
   column: 'Build',
-  next: '/unity:ship 8',
+  next: '/honeybees:ship 8',
 };
 
 test('formatDigest for a run that emptied the queue', () => {
@@ -31,7 +31,7 @@ test('formatDigest for a run that stopped', () => {
     '**Autopilot · 2 merged, stopped at #8 · 1 waiting**',
     '**Merged**\n- **#7 Generate the PR body** · PR #31 · `a1b2c3d..e4f5a6b` (4 commits)\n- **#10 Add a board overview** · PR #32 · `f7a8b9c..d0e1f2a` (1 commit)',
     '**Stopped at #8 Write the summary** · PR #33\n- 🔨 Build: 3 commits, unit tests 30/30 · u1\n- ❌ Review CHANGES REQUESTED on `c3d4e5f` · u2',
-    '**Column:** Build → `/unity:ship 8`',
+    '**Column:** Build → `/honeybees:ship 8`',
     '**Still waiting in Build:** #9 Generate the design',
   ].join('\n\n'));
 });
@@ -67,7 +67,7 @@ test('formatDigest without a range', () => {
 
 const prBody = '<!-- role:build -->\n**Design:** v1  \n**Commits:** 3  \n**Unit tests:** 30/30 passed\n\nCloses #8';
 const changes = '<!-- role:review -->\n## ❌ Review\n\n**Criteria met:** 5/6  \n**Findings:** 1 blocking, 0 suggestions  \n**Commit:** `c3d4e5f`';
-// A test result from before unity dropped the per-story test.
+// A test result from before the plugin dropped the per-story test.
 const oldTest = '<!-- role:test -->\n## ✅ Test\n\n**Cases:** 8/8 passed  \n**Commit:** `a9b8c7d`';
 const rework = '<!-- role:build -->\n## Rework\n\n**Findings of:** review  \n**Fixed:** 1  \n**Not fixed:** 0';
 const approve = '<!-- role:review -->\n## ✅ Review\n\n**Criteria met:** 6/6  \n**Findings:** 0 blocking, 0 suggestions  \n**Commit:** `a9b8c7d`';

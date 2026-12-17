@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PreToolUse guard for /unity:test. Active only while a test run is in progress,
+// PreToolUse guard for /honeybees:test. Active only while a test run is in progress,
 // which the tester agent signals by writing artifacts/.test-active in the project.
 // While active, Edit/Write/MultiEdit outside test.writablePaths (.claude/pipeline.json) is blocked (exit 2).
 // This is a guardrail, not a sandbox: shell commands are not intercepted.
@@ -36,8 +36,8 @@ process.stdin.on('end', () => {
   if (!outsidePaths([relative], allowed).length) process.exit(0);
 
   console.error(
-    `A /unity:test run is active: it may not modify ${relative}.\n` +
-    `/unity:test writes only to: ${allowed.join(', ')}.\n` +
+    `A /honeybees:test run is active: it may not modify ${relative}.\n` +
+    `/honeybees:test writes only to: ${allowed.join(', ')}.\n` +
     'If the application is wrong, keep the failing test and file a new story for it with pipeline.js new-story.\n' +
     '(No test run in progress? A previous run did not clean up: delete artifacts/.test-active.)'
   );

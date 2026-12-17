@@ -1,6 +1,6 @@
 ---
 name: test-user-story
-description: Exploratory, agentic testing of a user story or GitHub issue in a real browser using the 'playwright-cli' skill. Derives test cases from the acceptance criteria, executes them, and produces an evidence report with criteria coverage. Trigger when the user asks to test a user story or issue, or to verify local development changes. Run by hand: unity's flow has no per-story test.
+description: Exploratory, agentic testing of a user story or GitHub issue in a real browser using the 'playwright-cli' skill. Derives test cases from the acceptance criteria, executes them, and produces an evidence report with criteria coverage. Trigger when the user asks to test a user story or issue, or to verify local development changes. Run by hand: honeybees' flow has no per-story test.
 allowed-tools: Bash
 ---
 
@@ -8,13 +8,13 @@ allowed-tools: Bash
 
 Validate a user story by deriving test cases from its acceptance criteria and executing each one with the `playwright-cli` skill. Produce evidence of what was actually done, not just a verdict.
 
-Based on Tim Lolkema's test-user-story skill, adapted for unity, where the developer runs it by hand on one story.
+Based on Tim Lolkema's test-user-story skill, adapted for honeybees, where the developer runs it by hand on one story.
 
 ## Variables
 
 INPUT: the full text of $ARGUMENTS
 
-- If INPUT is an issue number, issue URL, or "this branch", use the `unity:get-user-story` skill to retrieve the story and its acceptance criteria.
+- If INPUT is an issue number, issue URL, or "this branch", use the `honeybees:get-user-story` skill to retrieve the story and its acceptance criteria.
 - If INPUT is free text, treat it as the story. Extract or ask for numbered acceptance criteria (AC1, AC2, ...) before continuing.
 - If INPUT is empty, ask the user which story or issue to test.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Turns /unity:test's test-run.json into pr-body.md, the body of the test run's pull request.
+// Turns /honeybees:test's test-run.json into pr-body.md, the body of the test run's pull request.
 // - the heading is ✅ Test when every test passed, ❌ Test otherwise
 // - every failing test names the new story it was filed as, and the failing count matches the run
 // - the commits and the head commit come from git (main..HEAD), never from the data
@@ -76,7 +76,7 @@ const commits = branchCommits();
 if (!commits.length) fail('the branch has no commits since main');
 
 const md = [];
-md.push('<!-- unity:test-run -->');
+md.push('<!-- honeybees:test-run -->');
 md.push(`## ${run.passed === run.total ? '✅' : '❌'} Test`);
 md.push('');
 md.push(`**Kinds:** ${kinds.map((kind) => KINDS[kind]).join(', ')}  `);

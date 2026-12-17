@@ -19,7 +19,7 @@ const branchShas = (repo) => git(repo, ['log', '--reverse', '--format=%H', 'main
 
 // A repository with main and a feature branch holding the given commits, oldest first.
 const repoWith = (subjects) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unity-build-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-build-'));
   git(dir, ['init', '-q', '-b', 'main']);
   git(dir, ['commit', '-q', '--allow-empty', '-m', 'Initial commit']);
   git(dir, ['checkout', '-q', '-b', 'feature/9-greet-in-dutch']);
@@ -65,7 +65,7 @@ const baseData = {
 
 // Runs the generator on a data file in a fresh artifacts directory, from inside the repository.
 const generate = (data, { repo = repoWith(['Add the Dutch greeting', 'Add the flag']), storyData = story, planText = plan, name = 'build-data.json', flags = [] } = {}) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unity-build-artifacts-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-build-artifacts-'));
   const dataPath = path.join(dir, name);
   fs.writeFileSync(dataPath, JSON.stringify(data));
   if (storyData) fs.writeFileSync(path.join(dir, 'story.json'), JSON.stringify(storyData));
@@ -112,9 +112,9 @@ test('the criteria table gives each criterion its wording from the design, the c
   assert.match(body, new RegExp(`^\\| AC2 \\| Shows the flag \\| ${second} \\| 1 test \\|$`, 'm'));
 });
 
-test('a criterion no task serves has no commits, and one without unit tests is left to the next /unity:test', () => {
+test('a criterion no task serves has no commits, and one without unit tests is left to the next /honeybees:test', () => {
   const body = bodyFor(baseData);
-  assert.match(body, /^\| AC3 \| Says `@koen` by name \| — \| next \/unity:test \|$/m);
+  assert.match(body, /^\| AC3 \| Says `@koen` by name \| — \| next \/honeybees:test \|$/m);
   assert.doesNotMatch(body, /greet\.test\.js/);
 });
 
@@ -146,7 +146,7 @@ test('the deviations and the run commands each get their section, which end the 
 test('without deviations the section is left out', () => {
   const body = bodyFor({ ...baseData, deviations: [] });
   assert.doesNotMatch(body, /Deviations from the design/);
-  assert.match(body, /\| AC3 \| .* \| next \/unity:test \|\n\n## How to run it\n/);
+  assert.match(body, /\| AC3 \| .* \| next \/honeybees:test \|\n\n## How to run it\n/);
 });
 
 test('an @word in the prose is wrapped in backticks, so GitHub mentions nobody', () => {
