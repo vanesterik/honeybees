@@ -1,6 +1,6 @@
 {
   "name": "honeybees",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "description": "Role-based development flow for Claude Code (design -> build -> review, plus a manual /honeybees:test) on GitHub issues and Projects. Design with the developer, then build and review as separate agents in fresh contexts, run in one go by /honeybees:ship, with GitHub as the only handoff: test-first build and independent review. /honeybees:test tests the whole project when the developer chooses and files what it finds as stories.",
   "author": {
     "name": "Koen van Esterik"
