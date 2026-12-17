@@ -1,4 +1,4 @@
-![Honeybees](./unity.webp)
+<img src="./honeybees.svg" alt="Honeybees: a straw skep, a traditional beehive" width="160">
 
 # Honeybees
 
@@ -14,7 +14,7 @@ The workflow around them is deterministic. Every role reads the same inputs from
 
 A hive has no manager. Its workers each take one role (they build comb, nurse, guard, forage) and they coordinate through the comb itself, not by talking to each other: what one bee leaves behind tells the next what to do. This plugin works the same way. The designer, the builder, the reviewer and the tester each do one job in their own context, and the issue, its pull request and the board are the comb they hand over through. The logo is a skep, the woven straw hive beekeepers used for centuries.
 
-The plugin was called **unity** until version 0.20.0. Run `/honeybees:init` once in a project set up under the old name: it renames the workflow section in `CLAUDE.md` in place, keeping your values, and swaps the `unity` entries in `.claude/settings.json` for `honeybees`.
+The plugin was called **unity** up to version 0.19.0. Run `/honeybees:init` once in a project set up under the old name: it renames the workflow section in `CLAUDE.md` in place, keeping your values, and swaps the `unity` entries in `.claude/settings.json` for `honeybees`.
 
 ## Install
 
