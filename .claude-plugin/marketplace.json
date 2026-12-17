@@ -1,14 +1,14 @@
 {
-  "name": "unity",
+  "name": "honeybees",
   "owner": {
     "name": "Koen van Esterik"
   },
-  "description": "Marketplace for unity: a role-based development flow (design -> build -> review, plus a manual /unity:test) for Claude Code on GitHub issues and Projects.",
+  "description": "Marketplace for honeybees: a role-based development flow (design -> build -> review, plus a manual /honeybees:test) for Claude Code on GitHub issues and Projects.",
   "plugins": [
     {
-      "name": "unity",
+      "name": "honeybees",
       "source": "./",
-      "description": "Role-based development flow (design -> build -> review, plus a manual /unity:test) on GitHub issues and Projects."
+      "description": "Role-based development flow (design -> build -> review, plus a manual /honeybees:test) on GitHub issues and Projects."
     }
   ]
 }

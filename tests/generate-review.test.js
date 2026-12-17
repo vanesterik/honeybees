@@ -16,7 +16,7 @@ const story = {
 
 // Runs the generator on a review-data.json in a fresh directory, with the story next to it.
 const generate = (data, storyData = story) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unity-review-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-review-'));
   const dataPath = path.join(dir, 'review-data.json');
   fs.writeFileSync(dataPath, JSON.stringify(data));
   if (storyData) fs.writeFileSync(path.join(dir, 'story.json'), JSON.stringify(storyData));

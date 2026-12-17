@@ -9,7 +9,7 @@ const generator = path.join(__dirname, '..', 'skills', 'test-user-story', 'refer
 
 // Runs the generator on a report-data.json in a fresh directory.
 const generate = (data) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unity-report-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-report-'));
   const dataPath = path.join(dir, 'report-data.json');
   fs.writeFileSync(dataPath, JSON.stringify(data));
   return { dir, result: spawnSync('node', [generator, dataPath], { encoding: 'utf8' }) };
@@ -167,7 +167,7 @@ test('without an issue, as when run on its own, the Design field is left out', (
 
 test('the design version comes from story.json next to the report data when the data leaves it out', () => {
   const { designVersion, ...data } = baseData;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unity-report-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-report-'));
   fs.writeFileSync(path.join(dir, 'story.json'), JSON.stringify({ number: 4, designVersion: 3 }));
   fs.writeFileSync(path.join(dir, 'report-data.json'), JSON.stringify(data));
   const result = spawnSync('node', [generator, path.join(dir, 'report-data.json')], { encoding: 'utf8' });

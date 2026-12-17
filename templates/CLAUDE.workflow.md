@@ -1,23 +1,23 @@
-<!-- unity:workflow:start -->
-## Team workflow (unity)
+<!-- honeybees:workflow:start -->
+## Team workflow (honeybees)
 
-This project is built by one developer and Claude in three roles per story: design -> build -> review. Design is a conversation with the developer (`/unity:design`). Build and review each run as their own agent with a **fresh context** (`unity:builder`, `unity:reviewer`), started one after the other by `/unity:ship`, or one at a time by `/unity:build` and `/unity:review`. `/unity:autopilot` does the same for every story in Build, top first, and also merges each one, but only through `pipeline.js merge`, which requires an approval on the pull request's head and green CI. The first story that can't get there ends the run. Each role is named after the board column it works in. GitHub is the only handoff between roles.
+This project is built by one developer and Claude in three roles per story: design -> build -> review. Design is a conversation with the developer (`/honeybees:design`). Build and review each run as their own agent with a **fresh context** (`honeybees:builder`, `honeybees:reviewer`), started one after the other by `/honeybees:ship`, or one at a time by `/honeybees:build` and `/honeybees:review`. `/honeybees:autopilot` does the same for every story in Build, top first, and also merges each one, but only through `pipeline.js merge`, which requires an approval on the pull request's head and green CI. The first story that can't get there ends the run. Each role is named after the board column it works in. GitHub is the only handoff between roles.
 
-Testing the running system is not part of a story. The developer runs `/unity:test` when they choose (for example at the end of an epic): the `unity:tester` agent tests the whole project against the designs of the stories shipped since its last run (`/unity:test --all`: of every shipped story), revisits the integration or E2E suite in its own pull request, and files every defect as a new story in Backlog.
+Testing the running system is not part of a story. The developer runs `/honeybees:test` when they choose (for example at the end of an epic): the `honeybees:tester` agent tests the whole project against the designs of the stories shipped since its last run (`/honeybees:test --all`: of every shipped story), revisits the integration or E2E suite in its own pull request, and files every defect as a new story in Backlog.
 
 ### Board
 
-GitHub Project columns are the workflow state. IDs live in `.claude/pipeline.json` (written by `/unity:init`). Picking an issue with `/unity:design` sets the flow in motion; from then on each role moves the issue to the next column, and `/unity:ship` starts the next agent only when the issue moved on. `/unity:status` shows every issue per column with the next command to run.
+GitHub Project columns are the workflow state. IDs live in `.claude/pipeline.json` (written by `/honeybees:init`). Picking an issue with `/honeybees:design` sets the flow in motion; from then on each role moves the issue to the next column, and `/honeybees:ship` starts the next agent only when the issue moved on. `/honeybees:status` shows every issue per column with the next command to run.
 
 | Column | Meaning | Moved there by |
 | --- | --- | --- |
 | Backlog | Not picked up yet | the developer |
-| Design | Design in progress with the developer, posted on the issue for review | `/unity:design` at start |
-| Build | Design approved; implementation and unit tests (TDD), also rework | `/unity:design` once the developer approves the posted design in conversation; the reviewer on rejection |
+| Design | Design in progress with the developer, posted on the issue for review | `/honeybees:design` at start |
+| Build | Design approved; implementation and unit tests (TDD), also rework | `/honeybees:design` once the developer approves the posted design in conversation; the reviewer on rejection |
 | Review | PR ready, final code review | the builder when every task is done |
 | Done | Merged | the board's "Item closed" workflow, when the merge closes the issue |
 
-The developer's approval of the design is the one human gate. `/unity:design` posts the design on the issue while it stays in Design, the developer reads it there and approves the latest version in conversation, and only then does `/unity:design` move the issue to Build. The builder works only on issues in Build.
+The developer's approval of the design is the one human gate. `/honeybees:design` posts the design on the issue while it stays in Design, the developer reads it there and approves the latest version in conversation, and only then does `/honeybees:design` move the issue to Build. The builder works only on issues in Build.
 
 ### Conventions
 
@@ -36,17 +36,17 @@ The developer's approval of the design is the one human gate. `/unity:design` po
   - AC2: An invalid email address shows an inline error and blocks submission
   ```
 
-  Every role refers to criteria by ID: tests are tagged `@AC2`, review checks that each one is met, and `/unity:test` tests them against the running system.
+  Every role refers to criteria by ID: tests are tagged `@AC2`, review checks that each one is met, and `/honeybees:test` tests them against the running system.
 
 ### Testing responsibilities
 
 - **Build** owns unit tests, written test-first. The builder and the reviewer run them with `unit.quietCommand` of `.claude/pipeline.json` (`pipeline.js unit-command` prints it), which shows only the failures and the totals.
-- **`/unity:test`** owns the integration tests, the E2E tests, or both, as chosen at `/unity:init` (`pipeline.js test-kinds` prints the choice), and never changes application code or unit tests. The builder and the reviewer leave them alone.
-- **A story never waits for integration or E2E tests.** Keep them out of the checks a story's PR must pass; a story that breaks one is dealt with by the next `/unity:test`.
+- **`/honeybees:test`** owns the integration tests, the E2E tests, or both, as chosen at `/honeybees:init` (`pipeline.js test-kinds` prints the choice), and never changes application code or unit tests. The builder and the reviewer leave them alone.
+- **A story never waits for integration or E2E tests.** Keep them out of the checks a story's PR must pass; a story that breaks one is dealt with by the next `/honeybees:test`.
 
 ### Integration testing
 
-<!-- Kept by /unity:init when the project has integration tests, removed otherwise; adjust as needed. write-system-test reads this section. -->
+<!-- Kept by /honeybees:init when the project has integration tests, removed otherwise; adjust as needed. write-system-test reads this section. -->
 
 - Integration test directory: see `integration.dir` in `.claude/pipeline.json`
 - Run every integration test: see `integration.runCommand` in `.claude/pipeline.json`
@@ -55,7 +55,7 @@ The developer's approval of the design is the one human gate. `/unity:design` po
 
 ### E2E testing
 
-<!-- Kept by /unity:init when the project has E2E tests, removed otherwise; adjust as needed. write-system-test reads this section. -->
+<!-- Kept by /honeybees:init when the project has E2E tests, removed otherwise; adjust as needed. write-system-test reads this section. -->
 
 - E2E directory: `e2e/` (fixtures in `e2e/fixtures/`, API fixture in `e2e/fixtures/api.ts`)
 - Translations: `<path to messages file, or "none">`; helper: `<translation helper name>`
@@ -63,4 +63,4 @@ The developer's approval of the design is the one human gate. `/unity:design` po
 - API layer: `<GraphQL services / REST routes path>`
 - Start the app for testing: see `test.start` in `.claude/pipeline.json`
 - Test users and data: `<where they come from>`
-<!-- unity:workflow:end -->
+<!-- honeybees:workflow:end -->

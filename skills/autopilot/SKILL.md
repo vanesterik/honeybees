@@ -1,6 +1,6 @@
 ---
 name: autopilot
-description: Builds, reviews and merges every approved story in the Build column, one story at a time and top first, each role as its own agent in a fresh context. Merges only through pipeline.js merge, stops the whole run at the first story that can't get there, and ends with a digest written by a script. Run manually as /unity:autopilot.
+description: Builds, reviews and merges every approved story in the Build column, one story at a time and top first, each role as its own agent in a fresh context. Merges only through pipeline.js merge, stops the whole run at the first story that can't get there, and ends with a digest written by a script. Run manually as /honeybees:autopilot.
 disable-model-invocation: true
 allowed-tools: Agent, Bash
 ---
@@ -72,8 +72,8 @@ Repeat until the story merges or stops:
 
    | Column | Action |
    | --- | --- |
-   | **Build** | Start the `unity:builder` agent. |
-   | **Review** | Start the `unity:reviewer` agent. |
+   | **Build** | Start the `honeybees:builder` agent. |
+   | **Review** | Start the `honeybees:reviewer` agent. |
    | **Backlog**, **Design** or **Done** | Stop the story: `#<n> moved to <column> during the run`. |
 
    Start each agent with the prompt `Issue: <n>` and wait for it to finish before you read the column again.

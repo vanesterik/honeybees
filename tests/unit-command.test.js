@@ -20,7 +20,7 @@ test('unitCommand is null when the project has none, or left it empty', () => {
   assert.equal(unitCommand(undefined), null);
 });
 
-test('the template holds a quiet unit test command, which reads as none until /unity:init fills it in', () => {
+test('the template holds a quiet unit test command, which reads as none until /honeybees:init fills it in', () => {
   assert.equal(typeof template.unit.quietCommand, 'string');
   assert.equal(unitCommand(template), null);
 });
@@ -32,7 +32,7 @@ test('choosing the kinds of tests keeps the unit block', () => {
 
 // Runs pipeline.js unit-command in a project directory with the given .claude/pipeline.json (none when null).
 const run = (config) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unity-unit-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-unit-'));
   if (config) {
     fs.mkdirSync(path.join(dir, '.claude'));
     fs.writeFileSync(path.join(dir, '.claude', 'pipeline.json'), JSON.stringify(config));
@@ -51,6 +51,6 @@ test('pipeline.js unit-command exits 1 and says what to do for a project set up 
     const result = run(config);
     assert.equal(result.status, 1);
     assert.equal(result.stdout, '');
-    assert.match(result.stderr, /unit\.quietCommand.*CLAUDE\.md.*\/unity:init/);
+    assert.match(result.stderr, /unit\.quietCommand.*CLAUDE\.md.*\/honeybees:init/);
   }
 });

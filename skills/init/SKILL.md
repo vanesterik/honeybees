@@ -1,11 +1,11 @@
 ---
 name: init
-description: Set up the unity workflow in the current repository - per-project config, CLAUDE.md workflow section, .gitignore, plugin settings, and the GitHub Project board IDs. Run once per project as /unity:init <owner> <project-number>.
+description: Set up the honeybees workflow in the current repository - per-project config, CLAUDE.md workflow section, .gitignore, plugin settings, and the GitHub Project board IDs. Run once per project as /honeybees:init <owner> <project-number>.
 disable-model-invocation: true
 allowed-tools: Bash, Read, Grep, Glob, Edit, Write
 ---
 
-# Init unity
+# Init honeybees
 
 Prepare this repository for the design -> build -> review flow. The plugin holds the shared skills; this skill creates the per-project parts and fills them in from what the repository already contains.
 
@@ -38,9 +38,9 @@ It creates or updates:
 | File | What happens |
 | --- | --- |
 | `.claude/pipeline.json` | created from the template if missing |
-| `CLAUDE.md` | workflow section appended (between `unity:workflow` markers) if not there yet |
+| `CLAUDE.md` | workflow section appended (between `honeybees:workflow` markers) if not there yet; a section from when the plugin was called unity is renamed in place |
 | `.gitignore` | `artifacts/` added |
-| `.claude/settings.json` | marketplace registered and plugin enabled for this repo, merged with existing settings |
+| `.claude/settings.json` | marketplace registered and plugin enabled for this repo, merged with existing settings; the old `unity` entries are removed |
 
 ### 3. Read the board
 
@@ -48,11 +48,11 @@ It creates or updates:
 node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" init <owner> <project-number>
 ```
 
-This writes the project, Status field and column IDs into `.claude/pipeline.json`. If it warns about missing or misnamed columns, tell the user exactly which ones to add or rename in the board's **Status** field (Backlog, Design, Build, Review, Done), then run this step again. A Test column left from an older unity is fine: nothing uses it, and the user may delete it. If it warns that the "Item closed" workflow is off, pass on its steps: without that workflow a merged issue never reaches **Done**. GitHub's API cannot switch it on, so the user does this once on the board. Do not continue until all columns exist.
+This writes the project, Status field and column IDs into `.claude/pipeline.json`. If it warns about missing or misnamed columns, tell the user exactly which ones to add or rename in the board's **Status** field (Backlog, Design, Build, Review, Done), then run this step again. A Test column left from an older version is fine: nothing uses it, and the user may delete it. If it warns that the "Item closed" workflow is off, pass on its steps: without that workflow a merged issue never reaches **Done**. GitHub's API cannot switch it on, so the user does this once on the board. Do not continue until all columns exist.
 
 ### 4. Fill in the project specifics
 
-First, the kinds of tests `/unity:test` writes: **integration**, **E2E**, or **both**. Propose one from what you find:
+First, the kinds of tests `/honeybees:test` writes: **integration**, **E2E**, or **both**. Propose one from what you find:
 
 - a Playwright config, or an `e2e/` or `tests/e2e/` directory, points to E2E
 - an integration test directory, or a project without a browser UI (a CLI, a library, an MCP server), points to integration
@@ -69,9 +69,9 @@ Then inspect the repository and propose values for the `test` block of `.claude/
 - **i18n**: a messages or translations file, and the helper the code uses for it.
 - **UI components** and the **API layer** (GraphQL schema/resolvers or REST routes).
 
-For a project with nothing to start (a CLI tool or a library), set `test.start`, `test.stop`, `test.healthUrl` and `test.baseUrl` to empty strings: `/unity:test` then runs everything in the checkout. `integration.runCommand` runs every integration test and must not be part of the unit test command.
+For a project with nothing to start (a CLI tool or a library), set `test.start`, `test.stop`, `test.healthUrl` and `test.baseUrl` to empty strings: `/honeybees:test` then runs everything in the checkout. `integration.runCommand` runs every integration test and must not be part of the unit test command.
 
-For a project with a browser UI, also create `environments.json` from the plugin's template if it is missing (`cp "${CLAUDE_SKILL_DIR}/../../templates/environments.json" environments.json`) and propose its URLs. `test-user-story` offers these environments when it runs on its own; `/unity:test` doesn't need them.
+For a project with a browser UI, also create `environments.json` from the plugin's template if it is missing (`cp "${CLAUDE_SKILL_DIR}/../../templates/environments.json" environments.json`) and propose its URLs. `test-user-story` offers these environments when it runs on its own; `/honeybees:test` doesn't need them.
 
 Present the proposed kinds and values in one short list and ask the user to confirm or correct them, in a single question round. Mark anything you could not find as missing instead of guessing. Then record the kinds; this keeps only the chosen blocks in `.claude/pipeline.json` and sets `test.writablePaths` to their directories plus `artifacts/`:
 
@@ -79,7 +79,7 @@ Present the proposed kinds and values in one short list and ask the user to conf
 node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" test-kinds <integration|e2e|both>
 ```
 
-Write the confirmed values into the chosen blocks and the `unit` block, and into `CLAUDE.md`, inside the `unity:workflow` markers only. A `.claude/pipeline.json` from an older unity has no `unit` block: add it (`"unit": { "quietCommand": "..." }`).
+Write the confirmed values into the chosen blocks and the `unit` block, and into `CLAUDE.md`, inside the `honeybees:workflow` markers only. A `.claude/pipeline.json` from an older version has no `unit` block: add it (`"unit": { "quietCommand": "..." }`).
 
 - Keep the section of each chosen kind (**Integration testing**, **E2E testing**) and fill it in. Remove the section of a kind that wasn't chosen, so no role reads a section for tests the project doesn't write.
 - On a re-run, the existing section may carry another heading or a note pointing to the old one; give it the chosen kind's heading and drop such a note.
@@ -100,7 +100,7 @@ Summarize in a few lines: the files created or changed, the board connection, an
 
 ```bash
 git add .claude/pipeline.json .claude/settings.json CLAUDE.md .gitignore   # plus environments.json if it was created
-git commit -m "chore: set up unity workflow"
+git commit -m "chore: set up honeybees workflow"
 ```
 
-Commit only if the user asks. End with the next step: write an issue, add it to the board's **Backlog**, and run `/unity:design <n>` to start the flow.
+Commit only if the user asks. End with the next step: write an issue, add it to the board's **Backlog**, and run `/honeybees:design <n>` to start the flow.

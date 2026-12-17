@@ -33,7 +33,7 @@ const story = { number: 9, design: null, designVersion: null };
 
 // Runs the generator on design.md, with story.json next to it.
 const generate = ({ designText = design, storyData = story } = {}) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unity-design-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-design-'));
   fs.writeFileSync(path.join(dir, 'design.md'), designText);
   if (storyData) fs.writeFileSync(path.join(dir, 'story.json'), JSON.stringify(storyData));
   return { dir, result: spawnSync('node', [generator, path.join(dir, 'design.md')], { encoding: 'utf8' }) };

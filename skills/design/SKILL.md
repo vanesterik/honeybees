@@ -1,6 +1,6 @@
 ---
 name: design
-description: Design phase of the design -> build -> review flow. Picks up an issue, works out the design with the developer, writes numbered acceptance criteria, posts the design as an issue comment for the developer to read on GitHub, and moves the issue to Build once the developer approves the posted version. Run manually as /unity:design <issue>.
+description: Design phase of the design -> build -> review flow. Picks up an issue, works out the design with the developer, writes numbered acceptance criteria, posts the design as an issue comment for the developer to read on GitHub, and moves the issue to Build once the developer approves the posted version. Run manually as /honeybees:design <issue>.
 disable-model-invocation: true
 allowed-tools: Bash, Read, Grep, Glob, Write, Skill, Agent
 ---
@@ -18,7 +18,7 @@ ARGS: $ARGUMENTS
 
 1. **No code, no branch, no commits.** You read the codebase; you never change it. The builder creates the branch.
 2. **The design lives in the issue, not in the repository.** Whatever Superpowers says about saving a design to `docs/` and committing it, here the design is posted as an issue comment (step 5). Drafts go in `artifacts/`, which git ignores.
-3. **Every acceptance criterion is observable from outside the code.** The reviewer checks them against the code, and `/unity:test` against the running system, through the UI, the API or the command line. "Uses a repository class" is not a criterion; "an invalid email shows an inline error and blocks submission" is. Criteria describe what the product does, not how it is built or unit-tested: "the unit tests pass" or "has no dependencies" belong in the Design section, because unit tests are the builder's job.
+3. **Every acceptance criterion is observable from outside the code.** The reviewer checks them against the code, and `/honeybees:test` against the running system, through the UI, the API or the command line. "Uses a repository class" is not a criterion; "an invalid email shows an inline error and blocks submission" is. Criteria describe what the product does, not how it is built or unit-tested: "the unit tests pass" or "has no dependencies" belong in the Design section, because unit tests are the builder's job.
 4. **Nothing moves to Build without the developer's explicit approval of the posted version**: the latest design comment on the issue. They read it on GitHub and give their approval in this conversation; a comment on the issue doesn't count, and neither does approval of the drafts or of an earlier version.
 5. **Never edit a posted design comment**, approved or not. A revision is a new comment with the next version number; the latest one counts.
 
@@ -59,7 +59,7 @@ Use the `superpowers:brainstorming` skill, with these changes:
 - Size: treat the issue as "a project with a written design" unless the developer says it is smaller.
 - The written design follows the comment structure in step 4 (Context through Risks), so it can be posted as it is.
 
-**Watch the story's size.** The builder works a whole story in one context, so what a story costs grows faster than its number of tasks. When the design is heading past 8 acceptance criteria, say so as soon as you see it, name where it could be cut into stories that each ship something on their own, and ask the developer whether to split it. The developer decides: you split nothing by yourself, and a story they keep whole goes on as it is. A split means this issue keeps one part and the developer gets a new issue for each other part (`node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" new-story --title "<title>" --body-file artifacts/<n>-<slug>/<part>.md` puts one in Backlog, when they ask you to file it), each designed in its own `/unity:design`.
+**Watch the story's size.** The builder works a whole story in one context, so what a story costs grows faster than its number of tasks. When the design is heading past 8 acceptance criteria, say so as soon as you see it, name where it could be cut into stories that each ship something on their own, and ask the developer whether to split it. The developer decides: you split nothing by yourself, and a story they keep whole goes on as it is. A split means this issue keeps one part and the developer gets a new issue for each other part (`node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" new-story --title "<title>" --body-file artifacts/<n>-<slug>/<part>.md` puts one in Backlog, when they ask you to file it), each designed in its own `/honeybees:design`.
 
 Its hard gate applies unchanged: the developer approves the full written design. Skip what the skill does after approval: **don't write an implementation plan**. The builder plans when it starts, against the `main` it branches from, so a plan written now would be stale by then. Once the developer approves the design in conversation, assemble and post it (steps 4 and 5) for their approval on GitHub.
 
@@ -130,10 +130,10 @@ Report to the developer in a few lines:
 
 - the design version posted, with the comment's URL
 - the acceptance criteria, one line each
-- the board column: **Build** once approved. If the session ends before approval, the column is **Design**: the issue moves to Build only on approval, and `/unity:design <n>` picks it up again.
+- the board column: **Build** once approved. If the session ends before approval, the column is **Design**: the issue moves to Build only on approval, and `/honeybees:design <n>` picks it up again.
 
 End with the next step, and recommend a fresh session for it: `/clear` first, or a new session. The design is on GitHub, which is all the other roles read; this conversation and the code you explored would only be sent along again on every turn of the run, at the developer's cost. Say so in one line, then name the commands:
 
-- `/unity:ship <n>` builds and reviews the issue in one go, and stops at the first role that doesn't move it on.
-- `/unity:autopilot` does that for every story in Build, and merges each one.
-- `/unity:build <n>` runs only the build.
+- `/honeybees:ship <n>` builds and reviews the issue in one go, and stops at the first role that doesn't move it on.
+- `/honeybees:autopilot` does that for every story in Build, and merges each one.
+- `/honeybees:build <n>` runs only the build.

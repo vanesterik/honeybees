@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { runResults, formatSummary } = require('../scripts/pipeline.js');
 
 const prBody = '<!-- role:build -->\n**Design:** v1  \n**Commits:** 3  \n**Unit tests:** 30/30 passed\n\n## Summary\n\nAdds a flag.\n\nCloses #9';
-// A test result from before unity dropped the per-story test; every summary ignores it.
+// A test result from before the plugin dropped the per-story test; every summary ignores it.
 const oldTestSummary = '<!-- role:test -->\n## ✅ Test\n\n**Cases:** 8/8 passed  \n**Criteria tested:** 6/6  \n**Environment:** local  \n**Commit:** `abc1234`\n\n_Full evidence report (screenshots/videos) is kept locally in `artifacts/9-greet/index.html`._';
 const review = '<!-- role:review -->\n## ✅ Review\n\n**Design:** v1  \n**Criteria met:** 6/6  \n**Findings:** 0 blocking, 2 suggestions  \n**Tests run:** unit 30/30, integration 9/9  \n**Commit:** `abc1234`';
 const rework = '<!-- role:build -->\n## Rework\n\n**Findings of:** review  \n**Fixed:** 2  \n**Not fixed:** 1';
@@ -57,8 +57,8 @@ test('formatSummary lists the results with their links, then the column and next
 });
 
 test('formatSummary says so when no role posted a result, and puts a command in backticks', () => {
-  const summary = formatSummary({ number: 9, title: 'Greet', pr: null, column: 'Build', next: '/unity:ship 9', results: [] });
-  assert.equal(summary, '**#9 Greet**\n\nNo role posted a result in this run.\n\n**Column:** Build → `/unity:ship 9`');
+  const summary = formatSummary({ number: 9, title: 'Greet', pr: null, column: 'Build', next: '/honeybees:ship 9', results: [] });
+  assert.equal(summary, '**#9 Greet**\n\nNo role posted a result in this run.\n\n**Column:** Build → `/honeybees:ship 9`');
 });
 
 test('formatSummary leaves out the next step for a Done issue', () => {
@@ -122,7 +122,7 @@ test('signOffs takes the build handovers and approvals in the order they were po
 
 test('formatSummary shows the commits since the sign-off with their files', () => {
   const summary = formatSummary({
-    number: 29, title: 'Polite greeting', pr: { number: 30 }, column: 'Build', next: '/unity:ship 29',
+    number: 29, title: 'Polite greeting', pr: { number: 30 }, column: 'Build', next: '/honeybees:ship 29',
     results: [{ role: 'review', line: '❌ Review CHANGES REQUESTED on `3b2908b`: 8/9 criteria met, 1 blocking', url: 'c1' }],
     changes: { since: { role: 'build', commit: '2ddfc20' }, commits: [
       { sha: '3b2908b', subject: 'Break the polite greeting on purpose', files: ['greet.js'] },
@@ -138,12 +138,12 @@ test('formatSummary shows the commits since the sign-off with their files', () =
     '- `3b2908b` Break the polite greeting on purpose · greet.js',
     '- `0ba6ef7` Spell it out · a.js, b.js, c.js and 1 more',
     '',
-    '**Column:** Build → `/unity:ship 29`',
+    '**Column:** Build → `/honeybees:ship 29`',
   ].join('\n'));
 });
 
 test('formatSummary says so when nothing landed after the sign-off, or when no role signed off', () => {
-  const base = { number: 29, title: 'P', pr: { number: 30 }, column: 'Build', next: '/unity:ship 29', results: [] };
+  const base = { number: 29, title: 'P', pr: { number: 30 }, column: 'Build', next: '/honeybees:ship 29', results: [] };
   assert.match(formatSummary({ ...base, changes: { since: { role: 'build', commit: '2ddfc20' }, commits: [] } }), /\n\n\*\*No commits since the build on `2ddfc20`\.\*\*\n\n/);
   assert.match(formatSummary({ ...base, changes: { since: null, commits: [{ sha: '2ddfc20', subject: 'feat', files: ['greet.js'] }] } }), /\n\n\*\*Commits, none signed off by a role:\*\*\n- `2ddfc20` feat · greet\.js\n\n/);
 });
