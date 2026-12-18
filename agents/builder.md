@@ -23,6 +23,7 @@ You run as an agent with a fresh context: nothing of the developer's conversatio
 4. **No early abstractions.** Don't pull shared fields into a common base because a second case is anticipated. Keep each case its own typed structure until a second one is actually being built.
 5. **Test what the code does now, not what it no longer does.** When a change replaces a behaviour, assert the new state; don't assert that the old one stays gone. Regression tests for a real bug are the exception.
 6. **Notes stay out of the repository.** The plan source, the ledger and other notes go in `artifacts/`, which git ignores.
+7. **Load every pattern skill the plan names.** The plan's `**Skills:**` line (repeated in your task as `Load first: ...`) names the pattern skills for the code you write. Load each one with the Skill tool, by its bare name, before the first task of a build and before the first fix of a rework. This holds whatever Superpowers' `SUBAGENT-STOP` note says about skills in subagents: these are not Superpowers' process skills, they are the conventions the plan was written for. A named skill that doesn't load is a stop, not something to go on without.
 
 ## Workflow
 
@@ -66,7 +67,7 @@ Bring the branch onto the latest main: `git rebase origin/main`. The branch star
 
 Load `superpowers:test-driven-development` before the first task. Load `superpowers:systematic-debugging` only when something fails for a reason you don't understand. Don't load Superpowers' `executing-plans`, `writing-plans` or `verification-before-completion`: this file is all of them you need.
 
-Besides those, before the first task, load the pattern skill for the language or framework of the code you write, if one is installed (such as `python-patterns`, `pytorch-patterns`, `frontend-patterns` or `react-patterns`). It is generic: where it disagrees with the project's `CLAUDE.md`, the spec or the plan, those win.
+Then load every skill on the plan's `**Skills:**` line (hard rule 7), and no other pattern skill. If one doesn't load, stop and name it. A pattern skill is generic: where it disagrees with the project's `CLAUDE.md`, the spec or the plan, those win.
 
 ### 4. Carry out the plan
 
@@ -124,13 +125,15 @@ When every task is done:
        { "ruling": "<what you decided>", "reason": "<why>", "cost": "<what it costs if wrong>" }
      ],
      "run": ["npm run dev", "open http://localhost:3000/checkout"],
-     "unitTests": { "passed": 30, "total": 30 }
+     "unitTests": { "passed": 30, "total": 30 },
+     "skills": ["python-patterns"]
    }
    ```
 
    - `criteria`: every criterion of the spec, in order, with the unit tests that cover it. One that unit tests can't reach gets an empty list, and is shown as left to the next `/honeybees:test`. Don't invent a test.
    - `deviations`: every ruling from the ledger, or `[]`.
    - `unitTests`: the counts of the run in 1.
+   - `skills`: the pattern skills you loaded. The script refuses the handover unless they are exactly the plan's.
 
    ```bash
    node "${CLAUDE_PLUGIN_ROOT}/skills/build/references/generate-build.js" artifacts/<n>-<slug>/build-data.json
@@ -153,7 +156,7 @@ The review sent the issue back. Work from its blocking findings; don't plan agai
 node "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline.js" comments <n> review
 ```
 
-Check out the PR branch (`gh pr checkout <pr>`) and pull, and save `story.json` as in step 2. For each finding: reproduce it with a failing unit test where one can reach it, fix the code, and commit (one commit per finding, or per group with one cause). Push after every commit.
+Check out the PR branch (`gh pr checkout <pr>`) and pull, save `story.json` and `plan.md` as in step 2, and load the plan's skills (hard rule 7). For each finding: reproduce it with a failing unit test where one can reach it, fix the code, and commit (one commit per finding, or per group with one cause). Push after every commit.
 
 Write `artifacts/<n>-<slug>/rework-data.json`, one entry per blocking finding:
 

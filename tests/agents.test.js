@@ -41,14 +41,17 @@ test('the builder loads two Superpowers skills at most, the debugging one only f
   assert.match(text, /Don't load Superpowers' `executing-plans`, `writing-plans` or `verification-before-completion`/);
 });
 
-test('the builder also loads the pattern skill for the code it writes, when one is installed', () => {
+test('the builder loads every pattern skill the plan names, whatever the Superpowers subagent note says, and stops when one does not load', () => {
   const text = agent('builder');
-  assert.match(text, /the pattern skill for the language or framework of the code you write/);
-  assert.match(text, /if one is installed/);
+  assert.match(text, /\*\*Load every pattern skill the plan names\.\*\*/);
+  assert.match(text, /whatever Superpowers' `SUBAGENT-STOP` note says/);
+  assert.match(text, /A named skill that doesn't load is a stop/);
+  assert.doesNotMatch(text, /if one is installed/);
+  assert.match(text, /"skills": \["python-patterns"\]/);
 });
 
 test('the reviewer can load skills, and judges the code against its pattern skill', () => {
   const tools = (frontmatter(agent('reviewer')).match(/^tools:\s*(.+)$/m) || [])[1] || '';
   assert.ok(tools.split(/,\s*/).includes('Skill'), 'the reviewer has no Skill tool');
-  assert.match(agent('reviewer'), /the pattern skill for the language or framework of the change/);
+  assert.match(agent('reviewer'), /load every skill on the plan's `\*\*Skills:\*\*` line/);
 });

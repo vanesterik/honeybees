@@ -1,13 +1,13 @@
 ---
 name: autopilot
-description: Builds, reviews and merges every approved story in the Build column, one story at a time and top first, each role as its own agent in a fresh context. Merges only through pipeline.js merge, stops the whole run at the first story that can't get there, and ends with a digest written by a script. Run manually as /honeybees:autopilot.
+description: Builds, reviews and merges every story with an approved plan in the Plan column, one story at a time and top first, each role as its own agent in a fresh context. Merges only through pipeline.js merge, stops the whole run at the first story that can't get there, and ends with a digest written by a script. Run manually as /honeybees:autopilot.
 disable-model-invocation: true
 allowed-tools: Agent, Bash
 ---
 
 # Autopilot
 
-Take every story whose design the developer approved, in **Build**, all the way to `main` without the developer: build, review and merge, one story after another. The developer's approval of the design is the one human gate. Autopilot replaces the merge gate with `pipeline.js merge`, which merges only when the reviewer approved the commit being merged and CI is green.
+Take every story whose plan the developer approved, in **Plan**, all the way to `main` without the developer: build, review and merge, one story after another. The developer's approvals of the spec and the plan are the human gates. Autopilot replaces the merge gate with `pipeline.js merge`, which merges only when the reviewer approved the commit being merged and CI is green.
 
 This session only starts the agents, reads the board between them, and calls `pipeline.js`. The board and the scripts decide whether to go on, not a reading of the reports. The developer has left the session running and is not watching: never ask them anything during the run.
 
@@ -18,7 +18,7 @@ This skill takes no arguments. Running it is the opt-in.
 - **Never do a role's work yourself**, before, between or after the agents. Don't fix code, tests, the branch or the pull request.
 - **Merge only with `pipeline.js merge`.** Never run `gh pr merge` or push to `main` yourself.
 - **One agent at a time**, one story at a time.
-- **Only take stories from Build.** Never take an issue from Backlog, Spec or Plan (`pipeline.js stop` moves a stuck story into Plan), and never start a story that is in Review when the run starts: the developer may be handling it.
+- **Only take stories from Plan**, and a stopped story the developer moved to Build to try again (step 2). Never take an issue from Backlog or Spec, and never start a story that is in Review when the run starts: the developer may be handling it.
 - **The first story that can't get to `main` ends the run.** Later stories may depend on it.
 - Script output is printed exactly as the script writes it: no rewording, no code block, nothing added.
 
@@ -51,7 +51,7 @@ It prints what to do with the stories earlier runs stopped at (label `autopilot:
 Unless step 2 named a story to resume, read the queue:
 
 ```bash
-pipeline.js queue Build
+pipeline.js queue Plan
 ```
 
 Take the first issue in the list: the top of the column. If the list is empty, go to **Finish**.
@@ -72,11 +72,19 @@ Repeat until the story merges or stops:
 
    | Column | Action |
    | --- | --- |
-   | **Build** | Start the `honeybees:builder` agent. |
-   | **Review** | Start the `honeybees:reviewer` agent. |
-   | **Backlog**, **Spec**, **Plan** or **Done** | Stop the story: `#<n> moved to <column> during the run`. |
+   | **Plan** or **Build** | Start the builder, as below. |
+   | **Review** | Start the `honeybees:reviewer` agent with the prompt `Issue: <n>`. |
+   | **Backlog**, **Spec** or **Done** | Stop the story: `#<n> moved to <column> during the run`. |
 
-   Start each agent with the prompt `Issue: <n>` and wait for it to finish before you read the column again.
+   **The builder** runs on the model the plan names, with its pattern skills. Each time you start it, read both:
+
+   ```bash
+   pipeline.js builder <n>
+   ```
+
+   Start the `honeybees:builder` agent with the Agent tool's `model` set to its `model` (`haiku` or `sonnet`; always `sonnet` for rework), and the prompt `Issue: <n>.`, followed by its `prompt` when that isn't null.
+
+   Wait for each agent to finish before you read the column again.
 
 3. After each agent, read the column again with `pipeline.js column <n>` and decide:
 

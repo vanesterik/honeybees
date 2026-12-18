@@ -1,6 +1,6 @@
 ---
 name: build
-description: Build phase of the design -> build -> review flow. Runs the builder agent on one issue in a fresh context. Run manually as /honeybees:build <issue>.
+description: Build phase of the epic -> spec -> plan -> build -> review flow. Runs the builder agent on one issue in a fresh context, on the model its plan names. Run manually as /honeybees:build <issue>.
 disable-model-invocation: true
 allowed-tools: Agent, Bash
 ---
@@ -11,7 +11,7 @@ Run the build role on one issue. The role itself is the `honeybees:builder` agen
 
 ISSUE: $ARGUMENTS (a number, `#42`, an issue or PR URL, or empty)
 
-1. Start the `honeybees:builder` agent with the prompt `Issue: <ISSUE, or "none given">`, and wait for it to finish. Don't do any of its work yourself, before or after.
+1. With an issue, read how its plan wants the builder started: `node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" builder <n>`. Start the `honeybees:builder` agent with the Agent tool's `model` set to its `model`, and the prompt `Issue: <n>.` followed by its `prompt` when that isn't null. Without an issue, start it on its default model with the prompt `Issue: none given`. Wait for it to finish. Don't do any of its work yourself, before or after.
 2. Show its report as it is.
 3. Read the issue's column (the number from ISSUE, or from the report):
 

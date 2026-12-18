@@ -4,6 +4,7 @@
 // plan and stays as it is.
 // - the issue, the spec version and its criteria come from story.json (pipeline.js story), not from the data
 // - every criterion of the spec is accounted for in the data, but only those without unit tests are shown
+// - the skills the builder loaded are the plan's **Skills:** (plan.md next to the data), no more and no fewer
 // - the commit count and the handed-over commit (the branch head) come from git (main..HEAD), never from the data
 // - a red unit test suite is refused: the builder doesn't hand one over
 // - deviations are shown only when there are any; the run commands are folded
@@ -12,6 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { planField, skillList } = require('../../plan/references/plan-tasks');
 
 const usage = () => {
   console.error('Usage: node <plugin>/skills/build/references/generate-build.js artifacts/<n>-<slug>/<build-data|rework-data>.json');
@@ -122,6 +124,14 @@ const writeBuild = () => {
   const unit = data.unitTests || {};
   if (!Number.isInteger(unit.passed) || !Number.isInteger(unit.total) || unit.total < 1 || unit.passed > unit.total) fail('"unitTests" needs whole numbers "passed" and "total", with passed <= total');
   if (unit.passed < unit.total) fail(`${unit.passed}/${unit.total} unit tests passed; a red suite is not handed over, so fix it or stop and report the failures`);
+
+  // The pattern skills the plan names are loaded before the first task; the data says which were.
+  const planPath = path.join(dir, 'plan.md');
+  if (!fs.existsSync(planPath)) fail(`no plan.md next to it; save it with pipeline.js plan <n> > ${path.relative(process.cwd(), planPath)}`);
+  const planned = skillList(planField(fs.readFileSync(planPath, 'utf8').replace(/\r\n/g, '\n'), 'Skills')).sort();
+  if (!Array.isArray(data.skills)) fail(`"skills" needs the pattern skills you loaded: the plan names ${planned.join(', ') || 'none'}`);
+  const loaded = [...new Set(data.skills.filter(nonEmpty).map((name) => name.trim()))].sort();
+  if (loaded.join(',') !== planned.join(',')) fail(`"skills" says you loaded ${loaded.join(', ') || 'none'}, but the plan names ${planned.join(', ') || 'none'}; load every skill the plan names, and list exactly those`);
 
   const commits = branchCommits();
   if (!commits.length) fail('there are no commits on this branch (main..HEAD) yet');
