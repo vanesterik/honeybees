@@ -33,12 +33,12 @@ test('the reviewer fetches the diff once', () => {
   assert.doesNotMatch(text, /The full diff, commit by commit/);
 });
 
-test('the builder loads at most three Superpowers skills, the debugging one only for a failure it does not understand', () => {
+test('the builder loads two Superpowers skills at most, the debugging one only for a failure it does not understand, and plans nothing', () => {
   const text = agent('builder');
   const skills = [...new Set([...text.matchAll(/superpowers:([a-z-]+)/g)].map((match) => match[1]))].sort();
-  assert.deepEqual(skills, ['systematic-debugging', 'test-driven-development', 'writing-plans']);
-  assert.match(text, /`superpowers:systematic-debugging`, the last only when something fails for a reason you don't understand/);
-  assert.match(text, /don't load those two skills/);
+  assert.deepEqual(skills, ['systematic-debugging', 'test-driven-development']);
+  assert.match(text, /Load `superpowers:systematic-debugging` only when something fails for a reason you don't understand/);
+  assert.match(text, /Don't load Superpowers' `executing-plans`, `writing-plans` or `verification-before-completion`/);
 });
 
 test('the builder also loads the pattern skill for the code it writes, when one is installed', () => {

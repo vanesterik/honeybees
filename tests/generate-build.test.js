@@ -73,119 +73,89 @@ const generate = (data, { repo = repoWith(['Add the Dutch greeting', 'Add the fl
   return { dir, repo, result: spawnSync('node', [generator, dataPath, ...flags], { cwd: repo, encoding: 'utf8' }) };
 };
 
-const bodyFor = (data, options) => {
+const commentFor = (data, options) => {
   const { dir, result } = generate(data, options);
   assert.equal(result.status, 0, result.stderr);
-  return fs.readFileSync(path.join(dir, 'pr-body.md'), 'utf8');
+  return fs.readFileSync(path.join(dir, 'build.md'), 'utf8');
 };
 
 const refusal = (data, options) => {
   const { result } = generate(data, options);
-  assert.notEqual(result.status, 0);
+  assert.notEqual(result.status, 0, 'expected a refusal');
   return result.stderr;
 };
 
-test('the PR body starts with the marker and the counts, then the summary and the closing keyword', () => {
-  const body = bodyFor(baseData);
-  assert.match(body, /^<!-- role:build -->\n\*\*Spec:\*\* v2  \n\*\*Commits:\*\* 2  \n\*\*Unit tests:\*\* 12\/12 passed  \n\*\*Commit:\*\* `[0-9a-f]{7}`\n\n## Summary\n\nAdds a `--dutch` flag to the greeting CLI\.\n\nCloses #9\n\n## Acceptance criteria\n/);
+test('the build result is one heading line with the counts and the head commit, then only the exceptions', () => {
+  const { repo, dir, result } = generate(baseData);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(fs.readFileSync(path.join(dir, 'build.md'), 'utf8'), [
+    '<!-- role:build -->',
+    `## 🔨 Build · 2 commits · unit 12/12 · \`${headSha(repo)}\``,
+    '',
+    '**Left to the next /honeybees:test** (no unit test reaches them):',
+    '- AC3: Says `@koen` by name',
+    '',
+    '**Deviations from the plan:**',
+    '- **Lowercase flag only.** The design names no other spelling. If wrong: a user typing --Dutch gets an error.',
+    '',
+    '<details>',
+    '<summary>How to run it</summary>',
+    '',
+    '```bash',
+    'node greet.js --dutch Koen',
+    '```',
+    '',
+    '</details>',
+    '',
+  ].join('\n'));
 });
 
-test('the PR body names the commit the builder handed over, the branch head', () => {
-  const repo = repoWith(['Add the Dutch greeting', 'Add the flag']);
-  const body = bodyFor(baseData, { repo });
-  assert.match(body, new RegExp(`^\\*\\*Commit:\\*\\* \`${headSha(repo)}\`$`, 'm'));
+test('with every criterion unit-tested and no deviations, the result is the heading and the folded run commands', () => {
+  const data = { ...baseData, criteria: baseData.criteria.map((c) => ({ ...c, unitTests: ['t'] })), deviations: [] };
+  const comment = commentFor(data);
+  assert.doesNotMatch(comment, /AC\d|Left to|Deviations/);
+  assert.match(comment, /^<!-- role:build -->\n## 🔨 Build · 2 commits · unit 12\/12 · `[0-9a-f]{7}`\n\n<details>/);
 });
 
-test('the commit count comes from git, whatever the data says, and the commits are not listed', () => {
-  const repo = repoWith(['Add the Dutch greeting', 'Add the flag', 'test: e2e coverage for #9 (AC1, AC2)']);
-  const body = bodyFor({ ...baseData, commits: 7 }, { repo });
-  assert.match(body, /^\*\*Commits:\*\* 3  $/m);
-  assert.doesNotMatch(body, /Review commit by commit|Add the flag/);
+test('the commit count comes from git, whatever the data says, and one commit reads as one', () => {
+  assert.match(commentFor({ ...baseData, commits: 99 }, { repo: repoWith(['Only task']) }), /## 🔨 Build · 1 commit · unit/);
 });
 
-test('the criteria table gives each criterion its wording from the design, the commits of its tasks and its unit test count', () => {
-  const repo = repoWith(['Add the Dutch greeting', 'Add the flag']);
-  const [first, second] = branchShas(repo);
-  const body = bodyFor(baseData, { repo });
-  assert.match(body, /^\| Criterion \| Description \| Commits \| Unit tests \|$/m);
-  assert.match(body, new RegExp(`^\\| AC1 \\| Greets in Dutch \\| ${first}, ${second} \\| 2 tests \\|$`, 'm'));
-  assert.match(body, new RegExp(`^\\| AC2 \\| Shows the flag \\| ${second} \\| 1 test \\|$`, 'm'));
+test('it needs no plan.md: the build result links no criterion to commits', () => {
+  assert.match(commentFor(baseData, { planText: null }), /^<!-- role:build -->\n## 🔨 Build/);
 });
 
-test('a criterion no task serves has no commits, and one without unit tests is left to the next /honeybees:test', () => {
-  const body = bodyFor(baseData);
-  assert.match(body, /^\| AC3 \| Says `@koen` by name \| — \| next \/honeybees:test \|$/m);
-  assert.doesNotMatch(body, /greet\.test\.js/);
+test('an @word in a deviation is wrapped in backticks, so GitHub mentions nobody', () => {
+  const comment = commentFor({ ...baseData, deviations: [{ ruling: 'Greets @koen', reason: 'r', cost: 'c' }] });
+  assert.match(comment, /\*\*Greets `@koen`\.\*\*/);
 });
 
-test('rework commits after the last task are not linked to a criterion', () => {
-  const repo = repoWith(['Add the Dutch greeting', 'Add the flag', 'Validate the name']);
-  const [, second, rework] = branchShas(repo);
-  const body = bodyFor(baseData, { repo });
-  assert.match(body, new RegExp(`^\\| AC2 \\| Shows the flag \\| ${second} \\| 1 test \\|$`, 'm'));
-  assert.doesNotMatch(body, new RegExp(rework));
-});
-
-test('it refuses a plan with more tasks than the branch has commits', () => {
-  const stderr = refusal(baseData, { repo: repoWith(['Add the Dutch greeting']) });
-  assert.match(stderr, /plan\.md has 2 tasks, but the branch has 1 commit/);
-});
-
-test('it refuses to run without plan.md next to the data', () => {
-  const stderr = refusal(baseData, { planText: null });
-  assert.match(stderr, /no plan\.md/);
-});
-
-test('the deviations and the run commands each get their section, which end the body', () => {
-  const body = bodyFor(baseData);
-  assert.match(body, /## Deviations from the design\n\n- \*\*Lowercase flag only\.\*\* The design names no other spelling\. If wrong: a user typing --Dutch gets an error\.\n/);
-  assert.match(body, /## How to run it\n\n```bash\nnode greet\.js --dutch Koen\n```\n$/);
-  assert.doesNotMatch(body, /## Unit tests/);
-});
-
-test('without deviations the section is left out', () => {
-  const body = bodyFor({ ...baseData, deviations: [] });
-  assert.doesNotMatch(body, /Deviations from the design/);
-  assert.match(body, /\| AC3 \| .* \| next \/honeybees:test \|\n\n## How to run it\n/);
-});
-
-test('an @word in the prose is wrapped in backticks, so GitHub mentions nobody', () => {
-  const body = bodyFor({ ...baseData, summary: 'Tagged as @AC1 in the tests.' });
-  assert.match(body, /## Summary\n\nTagged as `@AC1` in the tests\.\n/);
-});
-
-test('it refuses data that leaves out a criterion of the design', () => {
-  const stderr = refusal({ ...baseData, criteria: baseData.criteria.slice(0, 2) });
-  assert.match(stderr, /the design has AC1, AC2, AC3; the data has AC1, AC2/);
-});
-
-test('it refuses a criterion the design does not have', () => {
-  const stderr = refusal({ ...baseData, criteria: [...baseData.criteria, { id: 'AC4', unitTests: [] }] });
-  assert.match(stderr, /the design has AC1, AC2, AC3; the data has AC1, AC2, AC3, AC4/);
+test('it refuses data that leaves out a criterion of the spec, or names one it does not have', () => {
+  assert.match(refusal({ ...baseData, criteria: baseData.criteria.slice(0, 2) }), /must list every criterion of the spec, in order: the spec has AC1, AC2, AC3; the data has AC1, AC2/);
+  assert.match(refusal({ ...baseData, criteria: [...baseData.criteria, { id: 'AC4', unitTests: [] }] }), /the data has AC1, AC2, AC3, AC4/);
 });
 
 test('it refuses a red unit test suite', () => {
-  const stderr = refusal({ ...baseData, unitTests: { ...baseData.unitTests, passed: 11 } });
-  assert.match(stderr, /11\/12 unit tests passed/);
+  assert.match(refusal({ ...baseData, unitTests: { passed: 11, total: 12 } }), /11\/12 unit tests passed; a red suite is not handed over/);
+});
+
+test('it refuses data without run commands', () => {
+  assert.match(refusal({ ...baseData, run: [] }), /"run" needs the commands/);
 });
 
 test('it refuses to run without the story next to the data', () => {
-  const stderr = refusal(baseData, { storyData: null });
-  assert.match(stderr, /story\.json/);
+  assert.match(refusal(baseData, { storyData: null }), /no story\.json next to it/);
 });
 
 test('it refuses a branch without commits', () => {
-  const stderr = refusal(baseData, { repo: repoWith([]) });
-  assert.match(stderr, /no commits on this branch/);
+  assert.match(refusal(baseData, { repo: repoWith([]) }), /no commits on this branch/);
 });
 
-test('it prints the counts and the path it wrote as JSON', () => {
+test('it prints the path, the commit count, the untested criteria and the unit tests as JSON', () => {
   const { dir, result } = generate(baseData);
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout), { body: path.join(dir, 'pr-body.md'), commits: 2, criteria: 3, unitTests: { passed: 12, total: 12 } });
+  assert.deepEqual(JSON.parse(result.stdout), { comment: path.join(dir, 'build.md'), commits: 2, untested: ['AC3'], unitTests: { passed: 12, total: 12 } });
 });
-
-// ---------- rework comment ----------
 
 const reworkRepo = () => repoWith(['Add the Dutch greeting', 'Validate the name before greeting']);
 
@@ -194,29 +164,28 @@ const reworkFor = (repo, findings, rework = 'review', storyData = story) => {
   return { dir, result, comment: result.status === 0 ? fs.readFileSync(path.join(dir, 'rework.md'), 'utf8') : null };
 };
 
-test('a rework comment is headed Rework, with Design first, whose findings it reworks, the counts and Commit last', () => {
+test('a rework comment is one heading line with the counts and the head commit, then the findings', () => {
   const repo = reworkRepo();
   const { comment } = reworkFor(repo, [{ finding: 'Case 2: an empty name greets nobody', fix: 'Validate the name', commit: headSha(repo), proof: 'unit test "rejects an empty name"' }], 'review');
-  assert.match(comment, new RegExp(`^<!-- role:build -->\\n## Rework\\n\\n\\*\\*Spec:\\*\\* v2  \\n\\*\\*Findings of:\\*\\* review  \\n\\*\\*Fixed:\\*\\* 1  \\n\\*\\*Not fixed:\\*\\* 0  \\n\\*\\*Commit:\\*\\* \`${headSha(repo)}\`\\n\\n`));
+  assert.match(comment, new RegExp(`^<!-- role:build -->\\n## Rework · 1 fixed · 0 not fixed · \`${headSha(repo)}\`\\n\\n\\| Finding \\| Fix \\| Commit \\|\\n`));
 });
 
-test('a rework needs story.json for the design version', () => {
+test('a rework needs story.json', () => {
   const { result } = reworkFor(reworkRepo(), [{ finding: 'Case 2', disagree: 'no' }], 'review', null);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /story\.json/);
 });
 
-test('a rework row holds the fix with its proof, its commit and a status; a disagreement says why, without a commit', () => {
+test('a rework row holds the fix with its proof and its commit; a disagreement says why, without a commit', () => {
   const repo = reworkRepo();
   const sha = headSha(repo);
   const { comment } = reworkFor(repo, [
     { finding: 'Case 2: an empty name greets nobody', fix: 'Validate the name', commit: sha, proof: 'unit test "rejects an empty name"' },
     { finding: 'Case 5: the greeting is not bold', disagree: 'The design asks for plain text' },
   ]);
-  assert.match(comment, /^\| Finding \| Fix \| Commit \| Status \|$/m);
-  assert.match(comment, new RegExp(`^\\| Case 2: an empty name greets nobody \\| Validate the name\\. Proof: unit test "rejects an empty name"\\. \\| \`${sha}\` \\| ✅ \\|$`, 'm'));
-  assert.match(comment, /^\| Case 5: the greeting is not bold \| The design asks for plain text\. \| — \| ❌ \|$/m);
-  assert.match(comment, /\*\*Fixed:\*\* 1  \n\*\*Not fixed:\*\* 1  /);
+  assert.match(comment, new RegExp(`^\\| Case 2: an empty name greets nobody \\| Validate the name\\. Proof: unit test "rejects an empty name"\\. \\| \`${sha}\` \\|$`, 'm'));
+  assert.match(comment, /^\| Case 5: the greeting is not bold \| Not fixed: The design asks for plain text\. \| — \|$/m);
+  assert.match(comment, /^## Rework · 1 fixed · 1 not fixed · /m);
 });
 
 test('it refuses a fix whose commit is not on the branch', () => {
@@ -244,31 +213,4 @@ test('a rework prints its counts and the path it wrote as JSON', () => {
   const { dir, result } = reworkFor(repo, [{ finding: 'Case 2', fix: 'Validate', commit: headSha(repo), proof: 'unit test' }]);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(JSON.parse(result.stdout), { comment: path.join(dir, 'rework.md'), rework: 'review', fixed: 1, notFixed: 0 });
-});
-
-// ---------- the draft body ----------
-
-const draft = (storyData = story) => generate(storyData, { storyData: null, name: 'story.json', flags: ['--draft'] });
-
-test('the draft body names the design version and closes the issue, without a role marker or counts', () => {
-  const { dir, result } = draft();
-  assert.equal(result.status, 0, result.stderr);
-  const body = fs.readFileSync(path.join(dir, 'pr-draft.md'), 'utf8');
-  assert.match(body, /^\*\*Spec:\*\* v2\n\nBuild in progress/);
-  assert.match(body, /\nCloses #9\n$/);
-  assert.doesNotMatch(body, /role:build|\*\*Commits:\*\*|\*\*Unit tests:\*\*|\*\*Commit:\*\*/);
-});
-
-test('the draft body needs no build data and no commits, and leaves pr-body.md unwritten', () => {
-  const repo = repoWith([]);
-  const { dir, result } = generate(story, { repo, storyData: null, name: 'story.json', flags: ['--draft'] });
-  assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout), { body: path.join(dir, 'pr-draft.md'), draft: true, issue: 9, specVersion: 2 });
-  assert.equal(fs.existsSync(path.join(dir, 'pr-body.md')), false);
-});
-
-test('the draft body is refused for a story without a design version', () => {
-  const { result } = draft({ number: 9, title: 'Greet in Dutch', specVersion: null });
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /no issue number or design version/);
 });
