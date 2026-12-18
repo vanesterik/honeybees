@@ -10,7 +10,7 @@ const generator = path.join(__dirname, '..', 'skills', 'review', 'references', '
 const story = {
   number: 9,
   title: 'Greet in Dutch',
-  designVersion: 1,
+  specVersion: 1,
   criteria: [{ id: 'AC1', text: 'Greets in Dutch, as @koen asked' }, { id: 'AC2', text: 'Shows the flag' }],
 };
 
@@ -46,7 +46,7 @@ const baseData = {
 
 test('an approval is headed by the icon and the role, with Design first and Commit last', () => {
   const review = reviewFor(baseData);
-  assert.match(review, /^<!-- role:review -->\n## ✅ Review\n\n\*\*Design:\*\* v1  \n\*\*Criteria met:\*\* 2\/2  \n\*\*Findings:\*\* 0 blocking, 1 suggestion  \n\*\*Tests run:\*\* unit 11\/11  \n\*\*Commit:\*\* `abc1234`\n\n/);
+  assert.match(review, /^<!-- role:review -->\n## ✅ Review\n\n\*\*Spec:\*\* v1  \n\*\*Criteria met:\*\* 2\/2  \n\*\*Findings:\*\* 0 blocking, 1 suggestion  \n\*\*Tests run:\*\* unit 11\/11  \n\*\*Commit:\*\* `abc1234`\n\n/);
   assert.doesNotMatch(review, /APPROVE|#9|Greet in Dutch|feature\/9/);
 });
 
@@ -63,8 +63,8 @@ test('the references per criterion follow the table, folded', () => {
 });
 
 test('the design version comes from the story, whatever the data says', () => {
-  const review = reviewFor({ ...baseData, designVersion: 7 });
-  assert.match(review, /^\*\*Design:\*\* v1  $/m);
+  const review = reviewFor({ ...baseData, specVersion: 7 });
+  assert.match(review, /^\*\*Spec:\*\* v1  $/m);
 });
 
 test('a review without story.json next to it is refused', () => {

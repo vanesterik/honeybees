@@ -2,9 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { reviewVerdict, reworkOf, latestResult, signOffs, runResults, reworksSince, formatPointer } = require('../scripts/pipeline.js');
 
-const testPost = (icon) => `<!-- role:test -->\n## ${icon} Test\n\n**Design:** v1  \n**Cases:** 5/5 passed  \n**Criteria tested:** 4/4  \n**Environment:** local  \n**Commit:** \`adcc769\``;
-const reviewPost = (icon) => `<!-- role:review -->\n## ${icon} Review\n\n**Design:** v1  \n**Criteria met:** 4/4  \n**Findings:** 0 blocking, 2 suggestions  \n**Tests run:** unit 62/62, integration 99/99  \n**Commit:** \`71a3e37\``;
-const reworkPost = (role) => `<!-- role:build -->\n## Rework\n\n**Design:** v1  \n**Findings of:** ${role}  \n**Fixed:** 2  \n**Not fixed:** 1  \n**Commit:** \`9f3c2a1\``;
+const testPost = (icon) => `<!-- role:test -->\n## ${icon} Test\n\n**Spec:** v1  \n**Cases:** 5/5 passed  \n**Criteria tested:** 4/4  \n**Environment:** local  \n**Commit:** \`adcc769\``;
+const reviewPost = (icon) => `<!-- role:review -->\n## ${icon} Review\n\n**Spec:** v1  \n**Criteria met:** 4/4  \n**Findings:** 0 blocking, 2 suggestions  \n**Tests run:** unit 62/62, integration 99/99  \n**Commit:** \`71a3e37\``;
+const reworkPost = (role) => `<!-- role:build -->\n## Rework\n\n**Spec:** v1  \n**Findings of:** ${role}  \n**Fixed:** 2  \n**Not fixed:** 1  \n**Commit:** \`9f3c2a1\``;
 
 test('reviewVerdict reads the verdict from the heading icon', () => {
   assert.equal(reviewVerdict(reviewPost('✅')), 'APPROVE');

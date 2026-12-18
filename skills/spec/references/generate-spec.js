@@ -1,40 +1,42 @@
 #!/usr/bin/env node
-// Turns the design role's draft (design.md) into comment.md, the design comment on the issue.
-// - the version comes from story.json (pipeline.js story): the previous design's plus one, or v1
-// - design.md has exactly the five sections, in order, none empty
+// Turns the spec draft (spec.md) into body.md, the issue body.
+// - the version comes from story.json (pipeline.js story): the previous spec's plus one, or v1
+// - spec.md has Context, Design and Acceptance criteria, then optionally Out of scope and Risks and open
+//   questions, in that order, none empty: a section with nothing to say is left out
 // - the criteria are "- AC<n>: text" lines numbered from 1 without gaps, and every AC<n> mentioned exists, unless it names another story's ("#15 AC7")
 // - a comment over GitHub's size limit is refused, never trimmed
-// - a design with more criteria than CRITERIA_LIMIT is reported as large, never refused: the developer decides whether to split it
+// - a spec with more criteria than CRITERIA_LIMIT is reported as large, never refused: the developer decides whether to split it
 const fs = require('fs');
 const path = require('path');
 
-const SECTIONS = ['Context', 'Design', 'Acceptance criteria', 'Out of scope', 'Risks and open questions'];
+const REQUIRED = ['Context', 'Design', 'Acceptance criteria'];
+const OPTIONAL = ['Out of scope', 'Risks and open questions'];
 const LIMIT = 65000;
 // The builder works a whole story in one context, so what a story costs grows faster than its number of
-// tasks. Above this many acceptance criteria the designer asks the developer whether to split the story.
+// tasks. Above this many acceptance criteria /honeybees:spec asks the developer whether to split the story.
 const CRITERIA_LIMIT = 8;
 
 const usage = () => {
-  console.error('Usage: node <plugin>/skills/design/references/generate-design.js artifacts/<n>-<slug>/design.md');
+  console.error('Usage: node <plugin>/skills/spec/references/generate-spec.js artifacts/<n>-<slug>/spec.md');
   process.exit(1);
 };
 
 const fail = (message) => {
-  console.error(`design invalid: ${message}`);
+  console.error(`spec invalid: ${message}`);
   process.exit(1);
 };
 
-const designPath = process.argv[2];
-if (!designPath) usage();
+const specPath = process.argv[2];
+if (!specPath) usage();
 
-const dir = path.dirname(path.resolve(designPath));
+const dir = path.dirname(path.resolve(specPath));
 const read = (name, hint) => {
   const file = path.join(dir, name);
-  if (!fs.existsSync(file)) fail(`no ${name} next to design.md; ${hint}`);
+  if (!fs.existsSync(file)) fail(`no ${name} next to spec.md; ${hint}`);
   return fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 };
 
-const designText = fs.readFileSync(path.resolve(designPath), 'utf8').replace(/\r\n/g, '\n');
+const specText = fs.readFileSync(path.resolve(specPath), 'utf8').replace(/\r\n/g, '\n');
 const story = JSON.parse(read('story.json', 'save it with pipeline.js story <n> > artifacts/<n>-<slug>/story.json'));
 
 // Lines with whether each one sits inside a fenced code block (the fence lines themselves count as inside).
@@ -49,17 +51,21 @@ const withFences = (text) => {
 };
 const heading = ({ line, code }) => (code ? null : line.match(/^(#{1,6})\s+(.*?)\s*$/));
 
-// ---------- design.md: the five sections ----------
+// ---------- spec.md: the sections ----------
 
 const sections = [];
-for (const entry of withFences(designText)) {
+for (const entry of withFences(specText)) {
   const match = heading(entry);
   if (match && match[1].length === 2) sections.push({ name: match[2], lines: [] });
   else if (sections.length) sections[sections.length - 1].lines.push(entry.line);
   else if (entry.line.trim() && !(match && match[1].length === 1)) fail(`"${entry.line.trim()}" comes before ## Context; only a # title may`);
 }
 const names = sections.map((section) => section.name);
-if (names.join('|') !== SECTIONS.join('|')) fail(`the sections must be ${SECTIONS.join(', ')}; found ${names.join(', ') || 'none'}`);
+// The required sections first, then any of the optional ones, in their order.
+const optional = names.slice(REQUIRED.length);
+const inOrder = names.slice(0, REQUIRED.length).join('|') === REQUIRED.join('|')
+  && optional.every((name, index) => OPTIONAL.includes(name) && (index === 0 || OPTIONAL.indexOf(name) > OPTIONAL.indexOf(optional[index - 1])));
+if (!inOrder) fail(`the sections must be ${REQUIRED.join(', ')}, then optionally ${OPTIONAL.join(' and ')}, in that order; found ${names.join(', ') || 'none'}`);
 for (const section of sections) {
   section.body = section.lines.join('\n').trim();
   if (!section.body) fail(`"${section.name}" is empty`);
@@ -78,23 +84,23 @@ const criteria = sections[2].body.split('\n').filter((line) => line.trim()).map(
 });
 
 // Another story's criterion, written with its issue ("#15 AC7", "#9 AC5 and AC6"), is not one of this
-// design's, so the check below leaves it out.
+// spec's, so the check below leaves it out.
 const ownMentions = (text) => text.replace(/#\d+(?:'s)?\s+@?AC\d+(?:(?:\s*,\s*|\s*,?\s+and\s+)@?AC\d+)*/g, '');
 
 const range = criteria.length === 1 ? 'AC1' : `AC1-AC${criteria.length}`;
-for (const [, n] of ownMentions(designText).matchAll(/\bAC(\d+)\b/g)) {
+for (const [, n] of ownMentions(specText).matchAll(/\bAC(\d+)\b/g)) {
   if (Number(n) < 1 || Number(n) > criteria.length) fail(`AC${n} is mentioned, but the criteria are ${range}; write another story's criterion with its issue, as in "#15 AC${n}"`);
 }
 
-// ---------- comment.md ----------
+// ---------- body.md ----------
 
-const version = story.design ? (story.designVersion || 1) + 1 : 1;
-const comment = [
-  `<!-- role:design v${version} -->`,
+const version = story.spec ? (story.specVersion || 1) + 1 : 1;
+const body = [
+  `<!-- role:spec v${version} -->`,
   sections.map((section) => `## ${section.name}\n${section.body}`).join('\n\n'),
 ].join('\n') + '\n';
-if (comment.length > LIMIT) fail(`the comment is ${comment.length} characters, over GitHub's limit of ${LIMIT}; shorten the design with the developer`);
+if (body.length > LIMIT) fail(`the body is ${body.length} characters, over GitHub's limit of ${LIMIT}; shorten the spec with the developer`);
 
-const commentPath = path.join(dir, 'comment.md');
-fs.writeFileSync(commentPath, comment);
-console.log(JSON.stringify({ comment: commentPath, designVersion: version, criteria: criteria.length, criteriaLimit: CRITERIA_LIMIT, large: criteria.length > CRITERIA_LIMIT }));
+const bodyPath = path.join(dir, 'body.md');
+fs.writeFileSync(bodyPath, body);
+console.log(JSON.stringify({ body: bodyPath, specVersion: version, criteria: criteria.length, criteriaLimit: CRITERIA_LIMIT, large: criteria.length > CRITERIA_LIMIT }));

@@ -79,14 +79,14 @@ const writeRework = () => {
   const cell = (value) => mentions(flat(value));
   const storyPath = path.join(dir, 'story.json');
   if (!fs.existsSync(storyPath)) fail(`no story.json next to it; save it with pipeline.js story <n> > ${path.relative(process.cwd(), storyPath)}`);
-  const { designVersion } = JSON.parse(fs.readFileSync(storyPath, 'utf8'));
-  if (!Number.isInteger(designVersion)) fail('story.json has no design version; save it again with pipeline.js story <n>');
+  const { specVersion } = JSON.parse(fs.readFileSync(storyPath, 'utf8'));
+  if (!Number.isInteger(specVersion)) fail('story.json has no design version; save it again with pipeline.js story <n>');
 
   const md = [];
   md.push('<!-- role:build -->');
   md.push('## Rework');
   md.push('');
-  md.push(`**Design:** v${designVersion}  `);
+  md.push(`**Spec:** v${specVersion}  `);
   md.push(`**Findings of:** ${data.rework}  `);
   md.push(`**Fixed:** ${fixed.length}  `);
   md.push(`**Not fixed:** ${findings.length - fixed.length}  `);
@@ -111,7 +111,7 @@ const writeBody = () => {
   const storyPath = path.join(dir, 'story.json');
   if (!fs.existsSync(storyPath)) fail(`no story.json next to it; save it with pipeline.js story <n> > ${path.relative(process.cwd(), storyPath)}`);
   const story = JSON.parse(fs.readFileSync(storyPath, 'utf8'));
-  if (!Number.isInteger(story.number) || !Number.isInteger(story.designVersion)) fail('story.json has no issue number or design version; save it again with pipeline.js story <n>');
+  if (!Number.isInteger(story.number) || !Number.isInteger(story.specVersion)) fail('story.json has no issue number or design version; save it again with pipeline.js story <n>');
 
   const designIds = list(story.criteria).map((criterion) => criterion.id);
   const criteria = list(data.criteria);
@@ -145,7 +145,7 @@ const writeBody = () => {
 
   const md = [];
   md.push('<!-- role:build -->');
-  md.push(`**Design:** v${story.designVersion}  `);
+  md.push(`**Spec:** v${story.specVersion}  `);
   md.push(`**Commits:** ${commits.length}  `);
   md.push(`**Unit tests:** ${unit.passed}/${unit.total} passed  `);
   md.push(`**Commit:** ${code(commits[commits.length - 1].sha)}`);
@@ -186,9 +186,9 @@ const writeBody = () => {
 
 // The story is the data here. No marker and no counts: the build's result is the body written at handover.
 const writeDraft = () => {
-  if (!Number.isInteger(data.number) || !Number.isInteger(data.designVersion)) fail('it has no issue number or design version; save it again with pipeline.js story <n>');
+  if (!Number.isInteger(data.number) || !Number.isInteger(data.specVersion)) fail('it has no issue number or design version; save it again with pipeline.js story <n>');
   const md = [
-    `**Design:** v${data.designVersion}`,
+    `**Spec:** v${data.specVersion}`,
     '',
     'Build in progress, one commit per task of the plan posted below. At handover this text makes way for the criteria table, the unit test counts and any deviations from the design.',
     '',
@@ -196,7 +196,7 @@ const writeDraft = () => {
   ];
   const bodyPath = path.join(dir, 'pr-draft.md');
   fs.writeFileSync(bodyPath, md.join('\n') + '\n');
-  console.log(JSON.stringify({ body: bodyPath, draft: true, issue: data.number, designVersion: data.designVersion }));
+  console.log(JSON.stringify({ body: bodyPath, draft: true, issue: data.number, specVersion: data.specVersion }));
 };
 
 if (process.argv.includes('--draft')) writeDraft();

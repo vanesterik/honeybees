@@ -6,9 +6,9 @@
 //
 //   pipeline.js init <owner> <project-number>   discover project/field/option IDs into .claude/pipeline.json
 //   pipeline.js resolve [arg]                   print the issue number (arg, #n, URL, or current branch)
-//   pipeline.js story [arg]                     issue + latest design + acceptance criteria as JSON
-//   pipeline.js design [arg]                    the latest design comment, as markdown (without an older comment's plan)
-//   pipeline.js check-design <issue> <file>     exit 1 unless the latest design comment is the generated comment.md
+//   pipeline.js story [arg]                     issue + its spec + acceptance criteria as JSON
+//   pipeline.js spec [arg]                      the spec, as markdown: the issue body, or an older issue's latest design comment
+//   pipeline.js check-spec <issue> <file>       exit 1 unless the issue body is the generated body.md
 //   pipeline.js comments <issue> <role>         latest <!-- role:<role> --> comment on the issue or its PR, as JSON
 //   pipeline.js pr <issue>                      the open PR for the issue (number, url, branch, head SHA), as JSON
 //   pipeline.js queue <Column>                  issues of this repo in a board column, as JSON
@@ -92,7 +92,7 @@ const issueFromPr = (pr) => {
   return Number(match[1]);
 };
 
-// ---------- design + acceptance criteria parsing ----------
+// ---------- spec + acceptance criteria parsing ----------
 
 // Latest entry ({ body, createdAt, ... }) whose body carries <!-- role:<role> ... -->, or null.
 const latestRoleComment = (entries, role) => {
@@ -109,8 +109,19 @@ const designSpec = (body) => {
   return at === -1 ? body : `${body.slice(0, at).trimEnd()}\n`;
 };
 
-// Version number from a <!-- role:design v<n> --> marker; a marker without one is version 1.
-const designVersion = (body) => Number((body.match(/role:design\s+v(\d+)/) || [])[1] || 1);
+// Version number from a <!-- role:spec v<n> --> marker (or an older <!-- role:design v<n> -->); a marker
+// without one is version 1.
+const specVersion = (body) => Number((body.match(/role:(?:spec|design)\s+v(\d+)/) || [])[1] || 1);
+
+const SPEC_MARKER = /<!--\s*role:spec(?=\s|-->)/;
+
+// The issue's spec: its body when that carries the role:spec marker; an issue from before specs lived
+// in the body has its latest role:design comment instead. Null without either.
+const specOf = (issue) => {
+  if (SPEC_MARKER.test(issue.body || '')) return { body: issue.body, version: specVersion(issue.body), source: 'spec' };
+  const design = latestRoleComment(issue.comments || [], 'design');
+  return design ? { body: design.body, version: specVersion(design.body), source: 'design-comment' } : null;
+};
 
 const parseCriteria = (markdown = '') => {
   const lines = markdown.split(/\r?\n/);
@@ -129,9 +140,9 @@ const story = (arg) => {
   const number = resolveIssue(arg);
   if (!number) die('Could not determine the issue. Pass a number, or run on a feature/<n>-<slug> branch.');
   const issue = ghJson(['issue', 'view', String(number), '--json', 'number,title,url,body,state,comments']);
-  const design = latestRoleComment(issue.comments || [], 'design');
-  let criteria = design ? parseCriteria(design.body) : [];
-  let criteriaSource = design ? 'design-comment' : null;
+  const spec = specOf(issue);
+  let criteria = spec ? parseCriteria(spec.body) : [];
+  let criteriaSource = spec ? spec.source : null;
   if (!criteria.length) {
     criteria = parseCriteria(issue.body);
     criteriaSource = criteria.length ? 'issue-body' : null;
@@ -145,8 +156,8 @@ const story = (arg) => {
     url: issue.url,
     state: issue.state,
     body: issue.body,
-    design: design ? design.body : null,
-    designVersion: design ? designVersion(design.body) : null,
+    spec: spec ? spec.body : null,
+    specVersion: spec ? spec.version : null,
     criteria,
     criteriaSource,
     branch,
@@ -170,28 +181,28 @@ const lastTestRun = (prs) => {
   return starts.length ? new Date(Math.max(...starts)).toISOString().replace('.000Z', 'Z') : null;
 };
 
-// What the shipped stories promise: the latest design of every issue closed as completed that has
+// What the shipped stories promise: the spec of every issue closed as completed that has
 // one (not one closed as not planned or a duplicate), with its version and acceptance criteria, by
 // issue number. /honeybees:test tests against these. With a time, only the issues closed since then, so
 // a run reads what shipped since the last one and not the whole project's history again.
 const shippedDesigns = (issues, since) => issues
   .filter((issue) => issue.state === 'CLOSED' && (!issue.stateReason || issue.stateReason === 'COMPLETED'))
   .filter((issue) => !since || !issue.closedAt || Date.parse(issue.closedAt) >= Date.parse(since))
-  .map((issue) => ({ issue, design: latestRoleComment(issue.comments || [], 'design') }))
-  .filter(({ design }) => design)
+  .map((issue) => ({ issue, spec: specOf(issue) }))
+  .filter(({ spec }) => spec)
   .sort((a, b) => a.issue.number - b.issue.number)
-  .map(({ issue, design }) => ({ number: issue.number, title: issue.title, version: designVersion(design.body), criteria: parseCriteria(design.body) }));
+  .map(({ issue, spec }) => ({ number: issue.number, title: issue.title, version: spec.version, criteria: parseCriteria(spec.body) }));
 
 const designs = ({ all = false } = {}) => {
   const since = all ? null : lastTestRun(ghJson(['pr', 'list', '--state', 'merged', '--limit', '1000', '--json', 'headRefName,createdAt,mergedAt']));
-  const issues = ghJson(['issue', 'list', '--state', 'closed', '--limit', '1000', '--json', 'number,title,state,stateReason,closedAt,comments']) || [];
+  const issues = ghJson(['issue', 'list', '--state', 'closed', '--limit', '1000', '--json', 'number,title,body,state,stateReason,closedAt,comments']) || [];
   return { since, designs: shippedDesigns(issues, since) };
 };
 
-// Null when the posted design comment is the generated comment.md, otherwise the first line
-// that differs. Line endings and trailing whitespace don't count: GitHub may change them.
+// Null when the posted spec is the generated body.md, otherwise the first line that differs.
+// Line endings and trailing whitespace don't count: GitHub may change them.
 const compareComment = (posted, generated) => {
-  if (posted === null || posted === undefined) return 'the issue has no design comment';
+  if (posted === null || posted === undefined) return 'the issue has no spec';
   const lines = (text) => text.replace(/\r\n/g, '\n').trimEnd().split('\n').map((line) => line.trimEnd());
   const a = lines(posted);
   const b = lines(generated);
@@ -201,14 +212,15 @@ const compareComment = (posted, generated) => {
   return null;
 };
 
-// Exits non-zero unless the issue's latest design comment is the generated comment.md.
-const checkDesign = (issueArg, file) => {
+// Exits non-zero unless the issue body is the generated body.md.
+const checkSpec = (issueArg, file) => {
   const number = resolveIssue(issueArg);
-  if (!number || !file) die('Usage: pipeline.js check-design <issue> artifacts/<n>-<slug>/comment.md');
+  if (!number || !file) die('Usage: pipeline.js check-spec <issue> artifacts/<n>-<slug>/body.md');
   const result = story(number);
-  const difference = compareComment(result.design, fs.readFileSync(path.resolve(file), 'utf8'));
-  if (difference) die(`#${number}'s latest design comment is not ${file}: ${difference}`);
-  return { number, designVersion: result.designVersion, criteria: result.criteria.length, criteriaSource: result.criteriaSource };
+  const posted = result.criteriaSource === 'spec' ? result.spec : null;
+  const difference = compareComment(posted, fs.readFileSync(path.resolve(file), 'utf8'));
+  if (difference) die(`#${number}'s body is not ${file}: ${difference}`);
+  return { number, specVersion: result.specVersion, criteria: result.criteria.length, criteriaSource: result.criteriaSource };
 };
 
 // ---------- pull request + role comments ----------
@@ -1075,8 +1087,8 @@ if (require.main === module) {
     if (command === 'init') init(args[0], args[1]);
     else if (command === 'resolve') { const n = resolveIssue(args[0]); if (!n) die('No issue found'); console.log(n); }
     else if (command === 'story') console.log(JSON.stringify(story(args[0]), null, 2));
-    else if (command === 'design') { const { number, design } = story(args[0]); if (!design) die(`#${number} has no design comment`); process.stdout.write(`${designSpec(design).trimEnd()}\n`); }
-    else if (command === 'check-design') console.log(JSON.stringify(checkDesign(args[0], args[1])));
+    else if (command === 'spec') { const { number, spec } = story(args[0]); if (!spec) die(`#${number} has no spec`); process.stdout.write(`${designSpec(spec).trimEnd()}\n`); }
+    else if (command === 'check-spec') console.log(JSON.stringify(checkSpec(args[0], args[1])));
     else if (command === 'comments') console.log(JSON.stringify(comments(args[0], args[1]), null, 2));
     else if (command === 'pr') console.log(JSON.stringify(pr(args[0]), null, 2));
     else if (command === 'queue') queue(args.join(' '));
@@ -1118,10 +1130,10 @@ if (require.main === module) {
     else if (command === 'unit-command') { const quiet = unitCommand(readConfig()); if (!quiet) die(NO_UNIT_COMMAND); console.log(quiet); }
     else if (command === 'test-kinds') console.log(JSON.stringify(testKinds(args[0])));
     else if (command === 'board') console.log(args.includes('--markdown') ? formatBoard(board()) : JSON.stringify(board(), null, 2));
-    else die('Commands: init | resolve | story | design | check-design | comments | pr | queue | check | column | status | port | board | pointer | summary | merge | reworks | stop | resume | digest | unit-command | test-kinds | designs | new-story');
+    else die('Commands: init | resolve | story | spec | check-spec | comments | pr | queue | check | column | status | port | board | pointer | summary | merge | reworks | stop | resume | digest | unit-command | test-kinds | designs | new-story');
   } catch (error) {
     die(error.stderr ? String(error.stderr) : error.message);
   }
 }
 
-module.exports = { unitCommand, lastTestRun, shippedDesigns, withTestKinds, testKindsOf, designSpec, reviewVerdict, reworkOf, parseCriteria, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, designVersion, closesIssue, latestResult, nextStep, boardWarnings, formatBoard, formatPointer, runResults, formatSummary, compareComment, changesSince, signOffs, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };
+module.exports = { unitCommand, lastTestRun, shippedDesigns, withTestKinds, testKindsOf, designSpec, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, boardWarnings, formatBoard, formatPointer, runResults, formatSummary, compareComment, changesSince, signOffs, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };

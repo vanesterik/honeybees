@@ -43,7 +43,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline.js" story <n>
 node "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline.js" pr <n>
 ```
 
-- Stop if `story` has no `design` or no criteria: the issue needs `/honeybees:design` first.
+- Stop if `story` has no `spec` or no criteria: the issue needs `/honeybees:spec` first.
 - No open PR: this is a **new build**. Continue with step 2.
 - An open PR: this is **rework**. Continue with step 7.
 
@@ -60,7 +60,7 @@ Save the design comment, which is your spec, and the story, so the plan and PR b
 
 ```bash
 mkdir -p artifacts/<n>-<slug>
-node "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline.js" design <n> > artifacts/<n>-<slug>/build-design.md
+node "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline.js" spec <n> > artifacts/<n>-<slug>/build-design.md
 node "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline.js" story <n> > artifacts/<n>-<slug>/story.json
 ```
 

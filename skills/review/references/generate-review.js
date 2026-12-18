@@ -47,7 +47,7 @@ const storyPath = path.join(dir, 'story.json');
 if (!fs.existsSync(storyPath)) fail(`no story.json next to it; save it with pipeline.js story ${issue.number} > ${path.relative(process.cwd(), storyPath)}`);
 const story = JSON.parse(fs.readFileSync(storyPath, 'utf8'));
 const designCriteria = Array.isArray(story.criteria) ? story.criteria : [];
-if (!Number.isInteger(story.designVersion) || !designCriteria.length) fail(`story.json has no design version or no criteria; save it again with pipeline.js story ${issue.number}`);
+if (!Number.isInteger(story.specVersion) || !designCriteria.length) fail(`story.json has no design version or no criteria; save it again with pipeline.js story ${issue.number}`);
 const wording = Object.fromEntries(designCriteria.map((criterion) => [criterion.id, criterion.text]));
 const criteria = Array.isArray(data.criteria) ? data.criteria : [];
 if (criteria.length !== designCriteria.length) fail(`the design has ${designCriteria.length} criteria and the review lists ${criteria.length}; review every one`);
@@ -117,7 +117,7 @@ md.push('<!-- role:review -->');
 // The heading carries the verdict as an icon, as the tables do: ✅ approved, ❌ changes requested.
 md.push(`## ${blocking.length ? '❌' : '✅'} Review`);
 md.push('');
-md.push(`**Design:** v${story.designVersion}  `);
+md.push(`**Spec:** v${story.specVersion}  `);
 md.push(`**Criteria met:** ${criteria.length - unmet.length}/${criteria.length}  `);
 md.push(`**Findings:** ${blocking.length} blocking, ${suggestions.length} ${suggestions.length === 1 ? 'suggestion' : 'suggestions'}  `);
 md.push(`**Tests run:** ${runs.map((run) => `${run.kind} ${run.passed}/${run.total}`).join(', ')}  `);

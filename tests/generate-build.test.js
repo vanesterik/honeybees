@@ -30,7 +30,7 @@ const repoWith = (subjects) => {
 const story = {
   number: 9,
   title: 'Greet in Dutch',
-  designVersion: 2,
+  specVersion: 2,
   criteria: [{ id: 'AC1', text: 'Greets in Dutch' }, { id: 'AC2', text: 'Shows the flag' }, { id: 'AC3', text: 'Says `@koen` by name' }],
 };
 
@@ -87,7 +87,7 @@ const refusal = (data, options) => {
 
 test('the PR body starts with the marker and the counts, then the summary and the closing keyword', () => {
   const body = bodyFor(baseData);
-  assert.match(body, /^<!-- role:build -->\n\*\*Design:\*\* v2  \n\*\*Commits:\*\* 2  \n\*\*Unit tests:\*\* 12\/12 passed  \n\*\*Commit:\*\* `[0-9a-f]{7}`\n\n## Summary\n\nAdds a `--dutch` flag to the greeting CLI\.\n\nCloses #9\n\n## Acceptance criteria\n/);
+  assert.match(body, /^<!-- role:build -->\n\*\*Spec:\*\* v2  \n\*\*Commits:\*\* 2  \n\*\*Unit tests:\*\* 12\/12 passed  \n\*\*Commit:\*\* `[0-9a-f]{7}`\n\n## Summary\n\nAdds a `--dutch` flag to the greeting CLI\.\n\nCloses #9\n\n## Acceptance criteria\n/);
 });
 
 test('the PR body names the commit the builder handed over, the branch head', () => {
@@ -197,7 +197,7 @@ const reworkFor = (repo, findings, rework = 'review', storyData = story) => {
 test('a rework comment is headed Rework, with Design first, whose findings it reworks, the counts and Commit last', () => {
   const repo = reworkRepo();
   const { comment } = reworkFor(repo, [{ finding: 'Case 2: an empty name greets nobody', fix: 'Validate the name', commit: headSha(repo), proof: 'unit test "rejects an empty name"' }], 'review');
-  assert.match(comment, new RegExp(`^<!-- role:build -->\\n## Rework\\n\\n\\*\\*Design:\\*\\* v2  \\n\\*\\*Findings of:\\*\\* review  \\n\\*\\*Fixed:\\*\\* 1  \\n\\*\\*Not fixed:\\*\\* 0  \\n\\*\\*Commit:\\*\\* \`${headSha(repo)}\`\\n\\n`));
+  assert.match(comment, new RegExp(`^<!-- role:build -->\\n## Rework\\n\\n\\*\\*Spec:\\*\\* v2  \\n\\*\\*Findings of:\\*\\* review  \\n\\*\\*Fixed:\\*\\* 1  \\n\\*\\*Not fixed:\\*\\* 0  \\n\\*\\*Commit:\\*\\* \`${headSha(repo)}\`\\n\\n`));
 });
 
 test('a rework needs story.json for the design version', () => {
@@ -254,7 +254,7 @@ test('the draft body names the design version and closes the issue, without a ro
   const { dir, result } = draft();
   assert.equal(result.status, 0, result.stderr);
   const body = fs.readFileSync(path.join(dir, 'pr-draft.md'), 'utf8');
-  assert.match(body, /^\*\*Design:\*\* v2\n\nBuild in progress/);
+  assert.match(body, /^\*\*Spec:\*\* v2\n\nBuild in progress/);
   assert.match(body, /\nCloses #9\n$/);
   assert.doesNotMatch(body, /role:build|\*\*Commits:\*\*|\*\*Unit tests:\*\*|\*\*Commit:\*\*/);
 });
@@ -263,12 +263,12 @@ test('the draft body needs no build data and no commits, and leaves pr-body.md u
   const repo = repoWith([]);
   const { dir, result } = generate(story, { repo, storyData: null, name: 'story.json', flags: ['--draft'] });
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout), { body: path.join(dir, 'pr-draft.md'), draft: true, issue: 9, designVersion: 2 });
+  assert.deepEqual(JSON.parse(result.stdout), { body: path.join(dir, 'pr-draft.md'), draft: true, issue: 9, specVersion: 2 });
   assert.equal(fs.existsSync(path.join(dir, 'pr-body.md')), false);
 });
 
 test('the draft body is refused for a story without a design version', () => {
-  const { result } = draft({ number: 9, title: 'Greet in Dutch', designVersion: null });
+  const { result } = draft({ number: 9, title: 'Greet in Dutch', specVersion: null });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /no issue number or design version/);
 });

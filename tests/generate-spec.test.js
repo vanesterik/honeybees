@@ -5,7 +5,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const generator = path.join(__dirname, '..', 'skills', 'design', 'references', 'generate-design.js');
+const generator = path.join(__dirname, '..', 'skills', 'spec', 'references', 'generate-spec.js');
 
 const design = `# Greet in Dutch
 
@@ -29,20 +29,20 @@ Other languages.
 None known.
 `;
 
-const story = { number: 9, design: null, designVersion: null };
+const story = { number: 9, spec: null, specVersion: null };
 
-// Runs the generator on design.md, with story.json next to it.
+// Runs the generator on spec.md, with story.json next to it.
 const generate = ({ designText = design, storyData = story } = {}) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-design-'));
-  fs.writeFileSync(path.join(dir, 'design.md'), designText);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-spec-'));
+  fs.writeFileSync(path.join(dir, 'spec.md'), designText);
   if (storyData) fs.writeFileSync(path.join(dir, 'story.json'), JSON.stringify(storyData));
-  return { dir, result: spawnSync('node', [generator, path.join(dir, 'design.md')], { encoding: 'utf8' }) };
+  return { dir, result: spawnSync('node', [generator, path.join(dir, 'spec.md')], { encoding: 'utf8' }) };
 };
 
 const commentFor = (options) => {
   const { dir, result } = generate(options);
   assert.equal(result.status, 0, result.stderr);
-  return fs.readFileSync(path.join(dir, 'comment.md'), 'utf8');
+  return fs.readFileSync(path.join(dir, 'body.md'), 'utf8');
 };
 
 const refusal = (options) => {
@@ -51,17 +51,30 @@ const refusal = (options) => {
   return result.stderr;
 };
 
-test('a first design gets the v1 marker and the five sections, without the draft title', () => {
+test('a first spec gets the v1 marker and its sections, without the draft title', () => {
   const comment = commentFor();
-  assert.match(comment, /^<!-- role:design v1 -->\n## Context\nDutch users want a Dutch greeting\.\n\n## Design\n/);
+  assert.match(comment, /^<!-- role:spec v1 -->\n## Context\nDutch users want a Dutch greeting\.\n\n## Design\n/);
   assert.match(comment, /### Parsing\nThe flag is read before the name\.\n\n## Acceptance criteria\n- AC1: /);
   assert.match(comment, /\n## Out of scope\nOther languages\.\n\n## Risks and open questions\nNone known\.\n$/);
   assert.doesNotMatch(comment, /# Greet in Dutch\n/);
 });
 
 test('a revision gets the previous version plus one', () => {
-  const comment = commentFor({ storyData: { number: 9, design: '<!-- role:design v2 -->', designVersion: 2 } });
-  assert.match(comment, /^<!-- role:design v3 -->\n/);
+  const comment = commentFor({ storyData: { number: 9, spec: '<!-- role:spec v2 -->', specVersion: 2 } });
+  assert.match(comment, /^<!-- role:spec v3 -->\n/);
+});
+
+test('an issue whose spec is still an older design comment gets the next version in the body', () => {
+  const comment = commentFor({ storyData: { number: 9, spec: '<!-- role:design v2 -->', specVersion: 2 } });
+  assert.match(comment, /^<!-- role:spec v3 -->\n/);
+});
+
+test('Out of scope and Risks are optional: a spec without them ends after the criteria', () => {
+  const comment = commentFor({ designText: design.replace(/\n## Out of scope[\s\S]*$/, '\n') });
+  assert.match(comment, /- AC2: [^\n]+\n$/);
+  assert.doesNotMatch(comment, /Out of scope|Risks/);
+  const withRisksOnly = commentFor({ designText: design.replace('## Out of scope\nOther languages.\n\n', '') });
+  assert.match(withRisksOnly, /- AC2: [^\n]+\n\n## Risks and open questions\nNone known\.\n$/);
 });
 
 test('it refuses criteria numbered with a gap', () => {
@@ -74,10 +87,12 @@ test('it refuses a line in the criteria section that is not a criterion', () => 
   assert.match(stderr, /"Also:" under Acceptance criteria/);
 });
 
-test('it refuses a missing, empty or extra section', () => {
-  assert.match(refusal({ designText: design.replace('## Out of scope\nOther languages.\n\n', '') }), /sections must be Context, Design, Acceptance criteria, Out of scope, Risks and open questions; found Context, Design, Acceptance criteria, Risks and open questions/);
+test('it refuses a missing required, an empty, an extra or a misplaced section', () => {
+  assert.match(refusal({ designText: design.replace(/## Context\n[^\n]+\n\n/, '') }), /sections must be Context, Design, Acceptance criteria, then optionally Out of scope and Risks and open questions, in that order; found Design, Acceptance criteria/);
   assert.match(refusal({ designText: design.replace('Other languages.', '') }), /"Out of scope" is empty/);
   assert.match(refusal({ designText: design.replace('## Out of scope', '## Notes\nA note.\n\n## Out of scope') }), /found Context, Design, Acceptance criteria, Notes, Out of scope/);
+  const swapped = design.replace('## Out of scope\nOther languages.\n\n## Risks and open questions\nNone known.', '## Risks and open questions\nNone known.\n\n## Out of scope\nOther languages.');
+  assert.match(refusal({ designText: swapped }), /found Context, Design, Acceptance criteria, Risks and open questions, Out of scope/);
 });
 
 test('it refuses a mention of a criterion that does not exist', () => {
@@ -88,7 +103,7 @@ test('it refuses to run without story.json', () => {
   assert.match(refusal({ storyData: null }), /story\.json/);
 });
 
-test('the comment is the design alone: it ends after Risks and open questions, with no plan', () => {
+test('the body is the spec alone: it ends after Risks and open questions, with no plan', () => {
   const comment = commentFor();
   assert.match(comment, /\n## Risks and open questions\nNone known\.\n$/);
   assert.doesNotMatch(comment, /Implementation plan|<details>/);
@@ -101,7 +116,7 @@ test('it refuses a comment over GitHub\'s size limit instead of trimming it', ()
 test('it prints the version, the counts and the path it wrote as JSON', () => {
   const { dir, result } = generate();
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout), { comment: path.join(dir, 'comment.md'), designVersion: 1, criteria: 2, criteriaLimit: 8, large: false });
+  assert.deepEqual(JSON.parse(result.stdout), { body: path.join(dir, 'body.md'), specVersion: 1, criteria: 2, criteriaLimit: 8, large: false });
 });
 
 test('it refuses a subheading called Acceptance criteria before the real one, which the parser would read instead', () => {
@@ -120,12 +135,12 @@ test('a design at the criteria limit is not large', () => {
   assert.equal(output.large, false);
 });
 
-test('a design above the criteria limit is reported as large, and its comment is still written', () => {
+test('a spec above the criteria limit is reported as large, and its body is still written', () => {
   const { dir, result } = generate({ designText: designWith(9) });
   assert.equal(result.status, 0, result.stderr);
   const output = JSON.parse(result.stdout);
   assert.deepEqual([output.criteria, output.criteriaLimit, output.large], [9, 8, true]);
-  assert.match(fs.readFileSync(path.join(dir, 'comment.md'), 'utf8'), /\n- AC9: Rule 9 holds\n/);
+  assert.match(fs.readFileSync(path.join(dir, 'body.md'), 'utf8'), /\n- AC9: Rule 9 holds\n/);
 });
 
 test('another story\'s criterion, written with its issue, is not checked against this design', () => {

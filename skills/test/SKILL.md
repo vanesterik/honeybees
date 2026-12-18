@@ -17,4 +17,4 @@ By default the tester reads the designs of the stories closed since the last tes
 2. Show its report as it is.
 3. End with the next steps:
    - Review the test run's pull request commit by commit, and merge it.
-   - Design each new story with `/honeybees:design <n>`; the builder picks it up once its design is approved.
+   - Write each new story's spec with `/honeybees:spec <n>`, then its plan with `/honeybees:plan <n>`.

@@ -30,7 +30,7 @@ const dir = path.dirname(path.resolve(planPath));
 const storyPath = path.join(dir, 'story.json');
 if (!fs.existsSync(storyPath)) fail('no story.json next to plan.md; save it with pipeline.js story <n> > artifacts/<n>-<slug>/story.json');
 const story = JSON.parse(fs.readFileSync(storyPath, 'utf8'));
-if (!story.design) fail(`#${story.number} has no design comment; the plan implements a design`);
+if (!story.spec) fail(`#${story.number} has no spec; the plan implements a spec`);
 const planText = fs.readFileSync(path.resolve(planPath), 'utf8').replace(/\r\n/g, '\n');
 if (/<!--\s*role:/.test(planText)) fail('plan.md holds a role comment, not the plan; write the plan there again');
 
@@ -50,12 +50,12 @@ const plan = planLines.map((entry) => {
   return match ? `${'#'.repeat(Math.min(6, match[1].length + shift))} ${match[2]}` : entry.line;
 }).join('\n');
 
-const version = story.designVersion || 1;
+const version = story.specVersion || 1;
 const comment = [
   '<!-- role:plan -->',
   '## Plan',
   '',
-  `**Design:** v${version}  `,
+  `**Spec:** v${version}  `,
   `**Tasks:** ${tasks}`,
   '',
   plan,
@@ -70,4 +70,4 @@ if (atHandover) {
 
 const commentPath = path.join(dir, 'plan-comment.md');
 fs.writeFileSync(commentPath, comment);
-console.log(JSON.stringify({ comment: commentPath, designVersion: version, tasks, ...(atHandover ? { commits } : {}) }));
+console.log(JSON.stringify({ comment: commentPath, specVersion: version, tasks, ...(atHandover ? { commits } : {}) }));
