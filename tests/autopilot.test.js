@@ -34,7 +34,7 @@ test('stoppedPlan clears a stopped story that is Done', () => {
 test('stoppedPlan blocks when any stopped story is outside Build and Done', () => {
   const plan = stoppedPlan([{ number: 7, title: 'A', column: 'Build' }, { number: 8, title: 'B', column: 'Test' }]);
   assert.deepEqual(plan, { resume: null, clear: [], blocked: [{ number: 8, title: 'B', column: 'Test' }] });
-  for (const column of ['Design', 'Review', 'Backlog', null]) {
+  for (const column of ['Plan', 'Spec', 'Review', 'Backlog', null]) {
     assert.deepEqual(stoppedPlan([{ number: 9, title: 'C', column }]).blocked, [{ number: 9, title: 'C', column }]);
   }
 });
@@ -55,21 +55,21 @@ test('formatStopComment says why the run stopped and how to continue', () => {
 
 const { stopColumn } = require('../scripts/pipeline.js');
 
-test('stopColumn moves a story that stopped in Build to Design, so the next run does not retry it unseen', () => {
-  assert.equal(stopColumn('Build'), 'Design');
-  assert.deepEqual(stoppedPlan([{ number: 8, title: 'B', column: stopColumn('Build') }]).blocked, [{ number: 8, title: 'B', column: 'Design' }]);
+test('stopColumn moves a story that stopped in Build to Plan, where its label blocks the next run until the developer looked', () => {
+  assert.equal(stopColumn('Build'), 'Plan');
+  assert.deepEqual(stoppedPlan([{ number: 8, title: 'B', column: stopColumn('Build') }]).blocked, [{ number: 8, title: 'B', column: 'Plan' }]);
 });
 
 test('stopColumn leaves a story that stopped elsewhere where it is', () => {
-  for (const column of ['Test', 'Review', 'Design', 'Done', null]) assert.equal(stopColumn(column), column);
+  for (const column of ['Test', 'Review', 'Spec', 'Plan', 'Done', null]) assert.equal(stopColumn(column), column);
 });
 
-test('formatStopComment says the story moved to Design and how to continue from there', () => {
-  assert.equal(formatStopComment({ number: 8, reason: 'failed test after 2 reworks', url: 'https://x/c1', movedTo: 'Design' }), [
+test('formatStopComment says the story moved to Plan and how to continue from there', () => {
+  assert.equal(formatStopComment({ number: 8, reason: 'failed test after 2 reworks', url: 'https://x/c1', movedTo: 'Plan' }), [
     '<!-- autopilot:stopped -->',
     '**Autopilot stopped at #8:** failed test after 2 reworks',
     'https://x/c1',
-    'Moved to Design. Revise the design with /honeybees:design 8, or move the story back to Build to try it again as it is; the next /honeybees:autopilot continues from there.',
+    'Moved to Plan. Revise the plan with /honeybees:plan 8, or move the story to Build to try it again as it is; the next /honeybees:autopilot continues from there.',
   ].join('\n\n'));
 });
 
@@ -78,7 +78,7 @@ const path = require('path');
 const { columnRead } = require('../scripts/pipeline.js');
 
 test('columnRead reports any column on the board without an error', () => {
-  for (const status of ['Backlog', 'Design', 'Build', 'Review', 'Done', null]) {
+  for (const status of ['Backlog', 'Spec', 'Plan', 'Build', 'Review', 'Done', null]) {
     assert.deepEqual(columnRead(20, { onBoard: true, status }), { report: { number: 20, status }, error: null });
   }
 });

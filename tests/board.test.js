@@ -47,13 +47,18 @@ test('latestResult returns null without any role output', () => {
   assert.equal(latestResult([{ body: 'hi', createdAt: '2026-11-01T10:00:00Z' }]), null);
 });
 
-test('nextStep sends Backlog and Design issues to design', () => {
-  assert.equal(nextStep({ number: 3, column: 'Backlog' }), '/honeybees:design 3');
-  assert.equal(nextStep({ number: 3, column: 'Design' }), '/honeybees:design 3');
+test('nextStep sends a Backlog issue to spec and a Spec issue to plan', () => {
+  assert.equal(nextStep({ number: 3, column: 'Backlog' }), '/honeybees:spec 3');
+  assert.equal(nextStep({ number: 3, column: 'Spec' }), '/honeybees:plan 3');
 });
 
-test('nextStep ships an issue in Build', () => {
+test('nextStep ships an issue in Plan or Build', () => {
+  assert.equal(nextStep({ number: 6, column: 'Plan' }), '/honeybees:ship 6');
   assert.equal(nextStep({ number: 6, column: 'Build' }), '/honeybees:ship 6');
+});
+
+test('nextStep has nothing for Done', () => {
+  assert.equal(nextStep({ number: 6, column: 'Done' }), null);
 });
 
 test('nextStep marks an approval of the PR head as ready to merge', () => {
@@ -102,8 +107,9 @@ const { formatBoard } = require('../scripts/pipeline.js');
 
 const overview = {
   columns: [
-    { name: 'Backlog', issues: [{ number: 17, title: 'Guest checkout', next: '/honeybees:design 17' }] },
-    { name: 'Design', issues: [] },
+    { name: 'Backlog', issues: [{ number: 17, title: 'Guest checkout', next: '/honeybees:spec 17' }] },
+    { name: 'Spec', issues: [] },
+    { name: 'Plan', issues: [] },
     { name: 'Build', issues: [{ number: 18, title: 'Greeting count', pr: { number: 20, draft: true }, latest: { role: 'build', status: null, commit: null }, next: '/honeybees:ship 18' }] },
     { name: 'Review', issues: [
       { number: 15, title: 'Custom greeting word', pr: { number: 16, draft: false }, latest: { role: 'review', status: 'APPROVE', commit: '6e43f62' }, next: 'ready to merge' },
@@ -117,7 +123,7 @@ const overview = {
 test('formatBoard lists each column with issues, its result and next step', () => {
   assert.equal(formatBoard(overview), [
     '**Backlog** (1)',
-    '- #17 Guest checkout → `/honeybees:design 17`',
+    '- #17 Guest checkout → `/honeybees:spec 17`',
     '',
     '**Build** (1)',
     '- #18 Greeting count · PR #20 (draft) · 🔨 Built → `/honeybees:ship 18`',
@@ -126,7 +132,7 @@ test('formatBoard lists each column with issues, its result and next step', () =
     '- #15 Custom greeting word · PR #16 · ✅ Review APPROVE on `6e43f62` → ready to merge',
     '- #23 Version flag · PR #24 · no result yet → `/honeybees:ship 23`',
     '',
-    'Empty: Design · Done: 2',
+    'Empty: Spec, Plan · Done: 2',
   ].join('\n'));
 });
 
@@ -168,11 +174,15 @@ test('the board lists an issue in a column the plugin no longer uses', () => {
     { number: 6, title: 'Nowhere', column: null },
   ];
   assert.deepEqual(boardColumns(issues).map((c) => [c.name, c.issues.map((i) => i.number)]), [
-    ['Backlog', []], ['Design', []], ['Build', []], ['Review', [5]], ['Done', []], ['Test', [4]], ['No column', [6]],
+    ['Backlog', []], ['Spec', []], ['Plan', []], ['Build', []], ['Review', [5]], ['Done', []], ['Test', [4]], ['No column', [6]],
   ]);
 });
 
 test('columnReport does not ask for a Test column, and does not mind one', () => {
-  assert.deepEqual(COLUMNS, ['Backlog', 'Design', 'Build', 'Review', 'Done']);
-  assert.deepEqual(columnReport(COLUMNS, ['Backlog', 'Design', 'Build', 'Test', 'Review', 'Done']), { missing: [], misnamed: [] });
+  assert.deepEqual(COLUMNS, ['Backlog', 'Spec', 'Plan', 'Build', 'Review', 'Done']);
+  assert.deepEqual(columnReport(COLUMNS, ['Backlog', 'Spec', 'Plan', 'Build', 'Test', 'Review', 'Done']), { missing: [], misnamed: [] });
+});
+
+test('columnReport names Spec and Plan as missing on a board from before them', () => {
+  assert.deepEqual(columnReport(COLUMNS, ['Backlog', 'Design', 'Build', 'Review', 'Done']), { missing: ['Spec', 'Plan'], misnamed: [] });
 });

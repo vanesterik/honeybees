@@ -28,7 +28,7 @@
 //                                               (--check: only report, never merge or wait)
 //   pipeline.js reworks <issue> --since <time>  the builder's reworks on the issue since the time, and the limit, as JSON
 //   pipeline.js stop <issue> --reason <text> [--url <url>]
-//                                               label the issue autopilot:stopped, move it from Build to Design, and comment why
+//                                               label the issue autopilot:stopped, move it from Build to Plan, and comment why
 //   pipeline.js resume                          what an autopilot run does with stories earlier runs stopped at, as JSON:
 //                                               the one to resume, the labels cleared, and the stories that block the run
 //   pipeline.js test-kinds [integration|e2e|both]
@@ -306,9 +306,10 @@ const onHead = (latest, pr) => Boolean(latest && latest.commit && pr && pr.headS
 // The command to run next for an issue, from its column and its latest result.
 const nextStep = (issue) => {
   const { number, column, pr, latest } = issue;
-  if (column === 'Backlog' || column === 'Design') return `/honeybees:design ${number}`;
+  if (column === 'Backlog') return `/honeybees:spec ${number}`;
+  if (column === 'Spec') return `/honeybees:plan ${number}`;
   if (column === 'Review' && latest && latest.role === 'review' && latest.status === 'APPROVE' && onHead(latest, pr)) return 'ready to merge';
-  if (column === 'Build' || column === 'Review') return `/honeybees:ship ${number}`;
+  if (['Plan', 'Build', 'Review'].includes(column)) return `/honeybees:ship ${number}`;
   return null;
 };
 
@@ -499,7 +500,7 @@ const formatSummary = ({ number, title, pr, column, next, results, changes }) =>
 
 // ---------- GitHub Projects ----------
 
-const COLUMNS = ['Backlog', 'Design', 'Build', 'Review', 'Done'];
+const COLUMNS = ['Backlog', 'Spec', 'Plan', 'Build', 'Review', 'Done'];
 
 // Compares the board's Status options with the expected columns. A column that matches
 // only after ignoring case and spacing is "misnamed", so the user can rename it.
@@ -548,6 +549,7 @@ const init = (owner, projectNumber) => {
   console.log(`Wrote ${configPath}`);
   for (const { expected, found } of misnamed) console.log(`Warning: board column "${found}" must be named exactly "${expected}"`);
   if (missing.length) console.log(`Warning: board is missing columns: ${missing.join(', ')}`);
+  if (config.project.options.Design && missing.includes('Spec')) console.log('The board is from before the Spec and Plan columns: rename Design to Spec, and add Plan between Spec and Build.');
   const query = 'query($id: ID!) { node(id: $id) { ... on ProjectV2 { workflows(first: 50) { nodes { name enabled } } } } }';
   const workflows = ghJson(['api', 'graphql', '-f', `query=${query}`, '-f', `id=${project.id}`]).data.node.workflows.nodes;
   const warning = closedWorkflowWarning(workflows);
@@ -888,17 +890,17 @@ const stoppedPlan = (stopped) => {
   return { resume: resume ? resume.number : null, clear: stopped.filter((story) => story.column === 'Done').map((story) => story.number), blocked: [] };
 };
 
-// Where a stopped story goes: one that stopped in Build moves to Design, so the next run doesn't spend
-// another round of reworks on it before the developer has looked. Moving it back to Build is the
-// developer's signal to try again. A story that stopped elsewhere stays where it is.
-const stopColumn = (column) => (column === 'Build' ? 'Design' : column);
+// Where a stopped story goes: one that stopped in Build moves to Plan, since a plan that didn't hold up
+// is the likely cause. Its label keeps the next run from taking it from Plan before the developer has
+// looked; moving it to Build is the signal to try again. A story that stopped elsewhere stays there.
+const stopColumn = (column) => (column === 'Build' ? 'Plan' : column);
 
 const formatStopComment = ({ number, reason, url, movedTo }) => [
   '<!-- autopilot:stopped -->',
   `**Autopilot stopped at #${number}:** ${reason}`,
   ...(url ? [url] : []),
-  movedTo === 'Design'
-    ? `Moved to Design. Revise the design with /honeybees:design ${number}, or move the story back to Build to try it again as it is; the next /honeybees:autopilot continues from there.`
+  movedTo === 'Plan'
+    ? `Moved to Plan. Revise the plan with /honeybees:plan ${number}, or move the story to Build to try it again as it is; the next /honeybees:autopilot continues from there.`
     : `Move the story back to Build to try again, or finish it with /honeybees:ship ${number}; the next /honeybees:autopilot continues from there.`,
 ].join('\n\n');
 
