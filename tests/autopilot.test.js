@@ -2,17 +2,17 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { reworksSince, maxReworks, stoppedPlan, formatStopComment } = require('../scripts/pipeline.js');
 
-const prBody = { source: 'pr-body', body: '<!-- role:build -->\n**Design:** v1\n\nCloses #8', createdAt: '2026-11-05T10:01:00Z' };
-const rework = (createdAt) => ({ source: 'pr-comment', body: '<!-- role:build -->\n## Rework\n\n**Findings of:** test  \n**Fixed:** 1', createdAt });
-const testFail = { source: 'pr-comment', body: '<!-- role:test -->\n## ❌ Test', createdAt: '2026-11-05T10:20:00Z' };
+const prBody = { source: 'pr-body', body: '<!-- role:plan -->\n**Spec:** v1 · **Builder:** sonnet · Closes #8', createdAt: '2026-11-05T10:01:00Z' };
+const rework = (createdAt) => ({ source: 'pr-comment', body: '<!-- role:build -->\n## Rework · 1 fixed · 0 not fixed · `abc1234`', createdAt });
+const build = { source: 'pr-comment', body: '<!-- role:build -->\n## 🔨 Build · 3 commits · unit 9/9 · `abc1234`', createdAt: '2026-11-05T10:20:00Z' };
 
 test('reworksSince ignores reworks before the run', () => {
-  const entries = [prBody, rework('2026-11-04T09:00:00Z'), testFail, rework('2026-11-05T10:30:00Z'), rework('2026-11-05T11:30:00Z')];
+  const entries = [prBody, rework('2026-11-04T09:00:00Z'), build, rework('2026-11-05T10:30:00Z'), rework('2026-11-05T11:30:00Z')];
   assert.equal(reworksSince(entries, '2026-11-05T10:00:00Z'), 2);
 });
 
-test('reworksSince does not count the PR body or other roles', () => {
-  assert.equal(reworksSince([prBody, testFail], '2026-11-05T10:00:00Z'), 0);
+test('reworksSince does not count the plan or the build result', () => {
+  assert.equal(reworksSince([prBody, build], '2026-11-05T10:00:00Z'), 0);
 });
 
 test('maxReworks defaults to 2', () => {

@@ -38,9 +38,9 @@ It creates or updates:
 | File | What happens |
 | --- | --- |
 | `.claude/pipeline.json` | created from the template if missing |
-| `CLAUDE.md` | workflow section appended (between `honeybees:workflow` markers) if not there yet; a section from when the plugin was called unity is renamed in place |
+| `CLAUDE.md` | workflow section appended (between `honeybees:workflow` markers) if not there yet |
 | `.gitignore` | `artifacts/` added |
-| `.claude/settings.json` | marketplace registered and plugin enabled for this repo, merged with existing settings; the old `unity` entries are removed |
+| `.claude/settings.json` | marketplace registered and plugin enabled for this repo, merged with existing settings |
 
 ### 3. Read the board
 
@@ -48,7 +48,7 @@ It creates or updates:
 node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" init <owner> <project-number>
 ```
 
-This writes the project, Status field and column IDs into `.claude/pipeline.json`. If it warns about missing or misnamed columns, tell the user exactly which ones to add or rename in the board's **Status** field (Backlog, Spec, Plan, Build, Review, Done), then run this step again. A board from before Spec and Plan renames Design to Spec and adds Plan between Spec and Build. A Test column left from an older version is fine: nothing uses it, and the user may delete it. If it warns that the "Item closed" workflow is off, pass on its steps: without that workflow a merged issue never reaches **Done**. GitHub's API cannot switch it on, so the user does this once on the board. Do not continue until all columns exist.
+This writes the project, Status field and column IDs into `.claude/pipeline.json`. If it warns about missing or misnamed columns, tell the user exactly which ones to add or rename in the board's **Status** field (Backlog, Spec, Plan, Build, Review, Done), then run this step again. If it warns that the "Item closed" workflow is off, pass on its steps: without that workflow a merged issue never reaches **Done**. GitHub's API cannot switch it on, so the user does this once on the board. Do not continue until all columns exist.
 
 ### 4. Fill in the project specifics
 
@@ -79,7 +79,7 @@ Present the proposed kinds and values in one short list and ask the user to conf
 node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" test-kinds <integration|e2e|both>
 ```
 
-Write the confirmed values into the chosen blocks and the `unit` block, and into `CLAUDE.md`, inside the `honeybees:workflow` markers only. A `.claude/pipeline.json` from an older version has no `unit` block: add it (`"unit": { "quietCommand": "..." }`).
+Write the confirmed values into the chosen blocks and the `unit` block, and into `CLAUDE.md`, inside the `honeybees:workflow` markers only.
 
 - Keep the section of each chosen kind (**Integration testing**, **E2E testing**) and fill it in. Remove the section of a kind that wasn't chosen, so no role reads a section for tests the project doesn't write.
 - On a re-run, the existing section may carry another heading or a note pointing to the old one; give it the chosen kind's heading and drop such a note.

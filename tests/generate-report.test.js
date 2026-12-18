@@ -175,9 +175,9 @@ test('the design version comes from story.json next to the report data when the 
   assert.match(fs.readFileSync(path.join(dir, 'summary.md'), 'utf8'), /^\*\*Spec:\*\* v3  $/m);
 });
 
-test('a report for an issue without any design version is refused, so its post never lacks the Design field', () => {
+test('a report for an issue without a spec version is refused, so its post never lacks the Spec field', () => {
   const { specVersion, ...data } = baseData;
   const { result } = generate(data);
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /design version/);
+  assert.match(result.stderr, /spec version/);
 });

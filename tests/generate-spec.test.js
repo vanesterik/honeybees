@@ -65,7 +65,7 @@ test('a revision gets the previous version plus one', () => {
 });
 
 test('an issue whose spec is still an older design comment gets the next version in the body', () => {
-  const comment = commentFor({ storyData: { number: 9, spec: '<!-- role:design v2 -->', specVersion: 2 } });
+  const comment = commentFor({ storyData: { number: 9, spec: '<!-- role:spec v2 -->', specVersion: 2 } });
   assert.match(comment, /^<!-- role:spec v3 -->\n/);
 });
 
