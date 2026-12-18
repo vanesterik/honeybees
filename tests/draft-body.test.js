@@ -13,7 +13,7 @@ const generator = path.join(__dirname, '..', 'skills', 'build', 'references', 'g
 const draftBody = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-draft-'));
   const storyPath = path.join(dir, 'story.json');
-  fs.writeFileSync(storyPath, JSON.stringify({ number: 9, title: 'Greet in Dutch', designVersion: 1, criteria: [{ id: 'AC1', text: 'Greets in Dutch' }] }));
+  fs.writeFileSync(storyPath, JSON.stringify({ number: 9, title: 'Greet in Dutch', specVersion: 1, criteria: [{ id: 'AC1', text: 'Greets in Dutch' }] }));
   const result = spawnSync('node', [generator, storyPath, '--draft'], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   return fs.readFileSync(path.join(dir, 'pr-draft.md'), 'utf8');

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { formatPointer } = require('../scripts/pipeline.js');
 
-const prBody = '<!-- role:build -->\n**Design:** v1  \n**Commits:** 3  \n**Unit tests:** 30/30 passed\n\n## Summary\n\nAdds a flag.\n\nCloses #9';
+const prBody = '<!-- role:build -->\n**Spec:** v1  \n**Commits:** 3  \n**Unit tests:** 30/30 passed\n\n## Summary\n\nAdds a flag.\n\nCloses #9';
 
 test('the build pointer links the PR with its commit and unit test counts from the body', () => {
   const entry = { source: 'pr-body', body: prBody, url: 'https://github.com/o/r/pull/10' };

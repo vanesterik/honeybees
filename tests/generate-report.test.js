@@ -25,7 +25,7 @@ const baseData = {
   issue: { number: 4, title: 'Greeting CLI', url: 'https://github.com/o/r/issues/4' },
   branch: 'feature/4-greeting-cli',
   commit: 'dc1ad16',
-  designVersion: 2,
+  specVersion: 2,
   storyName: 'Greeting CLI',
   environment: 'local checkout',
   environmentUrl: '',
@@ -143,7 +143,7 @@ test('without exploratory cases the criteria line has only the count', () => {
 
 test('the heading is the outcome icon and the role, with Design first and Commit last', () => {
   const summary = summaryFor(baseData);
-  assert.match(summary, /^<!-- role:test -->\n## ✅ Test\n\n\*\*Design:\*\* v2  \n\*\*Cases:\*\* 1\/1 passed  \n\*\*Criteria tested:\*\* 1\/1  \n\*\*Environment:\*\* local checkout  \n\*\*Commit:\*\* `dc1ad16`\n\n/);
+  assert.match(summary, /^<!-- role:test -->\n## ✅ Test\n\n\*\*Spec:\*\* v2  \n\*\*Cases:\*\* 1\/1 passed  \n\*\*Criteria tested:\*\* 1\/1  \n\*\*Environment:\*\* local checkout  \n\*\*Commit:\*\* `dc1ad16`\n\n/);
   assert.doesNotMatch(summary, /PASS|Greeting CLI|feature\/4/);
 });
 
@@ -161,22 +161,22 @@ test('the criteria and cases tables share the tests table structure', () => {
 });
 
 test('without an issue, as when run on its own, the Design field is left out', () => {
-  const { designVersion, issue, ...standalone } = baseData;
+  const { specVersion, issue, ...standalone } = baseData;
   assert.match(summaryFor(standalone), /^## ✅ Test\n\n\*\*Cases:\*\*/m);
 });
 
 test('the design version comes from story.json next to the report data when the data leaves it out', () => {
-  const { designVersion, ...data } = baseData;
+  const { specVersion, ...data } = baseData;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-report-'));
-  fs.writeFileSync(path.join(dir, 'story.json'), JSON.stringify({ number: 4, designVersion: 3 }));
+  fs.writeFileSync(path.join(dir, 'story.json'), JSON.stringify({ number: 4, specVersion: 3 }));
   fs.writeFileSync(path.join(dir, 'report-data.json'), JSON.stringify(data));
   const result = spawnSync('node', [generator, path.join(dir, 'report-data.json')], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
-  assert.match(fs.readFileSync(path.join(dir, 'summary.md'), 'utf8'), /^\*\*Design:\*\* v3  $/m);
+  assert.match(fs.readFileSync(path.join(dir, 'summary.md'), 'utf8'), /^\*\*Spec:\*\* v3  $/m);
 });
 
 test('a report for an issue without any design version is refused, so its post never lacks the Design field', () => {
-  const { designVersion, ...data } = baseData;
+  const { specVersion, ...data } = baseData;
   const { result } = generate(data);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /design version/);

@@ -62,3 +62,8 @@ test('lastTestRun is null before the first merged test run, so the first run rea
   assert.equal(lastTestRun([{ headRefName: 'feature/9-greet-in-dutch', createdAt: '2026-11-07T08:00:00Z', mergedAt: '2026-11-07T09:00:00Z' }]), null);
   assert.equal(lastTestRun([{ headRefName: 'test/20261105-1432', createdAt: '2026-11-05T15:10:00Z', mergedAt: null }]), null);
 });
+
+test('shippedDesigns reads a spec from the issue body', () => {
+  const issues = [{ number: 5, title: 'E', state: 'CLOSED', stateReason: 'COMPLETED', body: '<!-- role:spec v2 -->\n## Acceptance criteria\n- AC1: It greets', comments: [] }];
+  assert.deepEqual(shippedDesigns(issues), [{ number: 5, title: 'E', version: 2, criteria: [{ id: 'AC1', text: 'It greets' }] }]);
+});

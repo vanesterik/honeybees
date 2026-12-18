@@ -85,7 +85,7 @@ For each test that fails because of the application, and each contradiction betw
 pipeline.js new-story --title "<what is wrong, as a user would say it>" --body-file artifacts/test-run-$STAMP/story-<k>.md
 ```
 
-The body says what you saw, how to reproduce it (the command or steps, the input, the output), which issues and criteria it touches, and which test fails. It prints the new issue's number and URL; the story is in **Backlog**, for `/honeybees:design`.
+The body says what you saw, how to reproduce it (the command or steps, the input, the output), which issues and criteria it touches, and which test fails. It prints the new issue's number and URL; the story is in **Backlog**, for `/honeybees:spec`.
 
 ### 7. Open the pull request
 

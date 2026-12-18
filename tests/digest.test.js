@@ -65,7 +65,7 @@ test('formatDigest without a range', () => {
   assert.ok(text.endsWith('· PR #31 · commits not found on main'));
 });
 
-const prBody = '<!-- role:build -->\n**Design:** v1  \n**Commits:** 3  \n**Unit tests:** 30/30 passed\n\nCloses #8';
+const prBody = '<!-- role:build -->\n**Spec:** v1  \n**Commits:** 3  \n**Unit tests:** 30/30 passed\n\nCloses #8';
 const changes = '<!-- role:review -->\n## ❌ Review\n\n**Criteria met:** 5/6  \n**Findings:** 1 blocking, 0 suggestions  \n**Commit:** `c3d4e5f`';
 // A test result from before the plugin dropped the per-story test.
 const oldTest = '<!-- role:test -->\n## ✅ Test\n\n**Cases:** 8/8 passed  \n**Commit:** `a9b8c7d`';

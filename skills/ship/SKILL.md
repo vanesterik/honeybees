@@ -37,7 +37,7 @@ Then repeat until a step says stop:
    | --- | --- |
    | **Build** | Start the `honeybees:builder` agent. |
    | **Review** | Start the `honeybees:reviewer` agent. |
-   | **Backlog** or **Design** | Stop: the design isn't approved yet. The next step is `/honeybees:design <n>`. |
+   | **Backlog** or **Spec** | Stop: the story has no approved plan yet. The next step is `/honeybees:spec <n>` or `/honeybees:plan <n>`. |
    | **Done** | Stop: there is nothing left to do. |
 
    Start each agent with the prompt `Issue: <n>`, and wait for it to finish before you read the column again. Run one agent at a time.

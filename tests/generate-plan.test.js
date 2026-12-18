@@ -23,7 +23,7 @@ Write the failing test.
 ## Task 2: Add the flag (AC2)
 `;
 
-const story = { number: 9, design: '<!-- role:design v2 -->\n## Context\n...', designVersion: 2, criteria: [{ id: 'AC1' }, { id: 'AC2' }] };
+const story = { number: 9, spec: '<!-- role:spec v2 -->\n## Context\n...', specVersion: 2, criteria: [{ id: 'AC1' }, { id: 'AC2' }] };
 
 // Runs the generator on plan.md, with story.json next to it.
 const generate = ({ planText = plan, storyData = story } = {}) => {
@@ -46,7 +46,7 @@ const refusal = (options) => {
 };
 
 test('the comment is headed Plan, with the design version it implements and its task count', () => {
-  assert.match(commentFor(), /^<!-- role:plan -->\n## Plan\n\n\*\*Design:\*\* v2  \n\*\*Tasks:\*\* 2\n\n/);
+  assert.match(commentFor(), /^<!-- role:plan -->\n## Plan\n\n\*\*Spec:\*\* v2  \n\*\*Tasks:\*\* 2\n\n/);
 });
 
 test('the plan follows its task count in the open, with headings demoted below ##', () => {
@@ -72,7 +72,7 @@ test('it refuses a criterion the design does not have', () => {
 });
 
 test('it refuses an issue without a design', () => {
-  assert.match(refusal({ storyData: { number: 9, design: null, designVersion: null, criteria: [] } }), /#9 has no design comment/);
+  assert.match(refusal({ storyData: { number: 9, spec: null, specVersion: null, criteria: [] } }), /#9 has no spec/);
   assert.match(refusal({ storyData: null }), /story\.json/);
 });
 
@@ -88,7 +88,7 @@ test('it refuses a comment over GitHub\'s size limit instead of trimming it', ()
 test('it prints the path it wrote, the design version and the task count as JSON', () => {
   const { dir, result } = generate();
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout), { comment: path.join(dir, 'plan-comment.md'), designVersion: 2, tasks: 2 });
+  assert.deepEqual(JSON.parse(result.stdout), { comment: path.join(dir, 'plan-comment.md'), specVersion: 2, tasks: 2 });
 });
 
 // A repository on a feature branch with the given number of commits since main.

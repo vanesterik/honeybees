@@ -103,4 +103,4 @@ git add .claude/pipeline.json .claude/settings.json CLAUDE.md .gitignore   # plu
 git commit -m "chore: set up honeybees workflow"
 ```
 
-Commit only if the user asks. End with the next step: write an issue, add it to the board's **Backlog**, and run `/honeybees:design <n>` to start the flow.
+Commit only if the user asks. End with the next step: write an issue, add it to the board's **Backlog**, and run `/honeybees:spec <n>` to start the flow.
