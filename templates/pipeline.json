@@ -6,7 +6,8 @@
     "statusFieldId": "<filled by init>",
     "options": {
       "Backlog": "<filled by init>",
-      "Design": "<filled by init>",
+      "Spec": "<filled by init>",
+      "Plan": "<filled by init>",
       "Build": "<filled by init>",
       "Review": "<filled by init>",
       "Done": "<filled by init>"
