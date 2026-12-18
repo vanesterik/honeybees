@@ -12,8 +12,8 @@ test('latestRoleComment returns the newest comment carrying the role marker', ()
 });
 
 test('latestRoleComment accepts a version after the role', () => {
-  const entries = [{ body: '<!-- role:design v2 -->\n## Design', createdAt: '2026-11-01T10:00:00Z' }];
-  assert.equal(latestRoleComment(entries, 'design').body, entries[0].body);
+  const entries = [{ body: '<!-- role:spec v2 -->\n## Design', createdAt: '2026-11-01T10:00:00Z' }];
+  assert.equal(latestRoleComment(entries, 'spec').body, entries[0].body);
 });
 
 test('latestRoleComment does not match a role that only starts with the same name', () => {
@@ -41,7 +41,7 @@ test('columnReport reports a column with no close match as missing', () => {
 });
 
 test('commitOf reads the commit a role post names', () => {
-  assert.equal(commitOf('<!-- role:review -->\n## ❌ Review\n**Commit:** `abc1234`'), 'abc1234');
+  assert.equal(commitOf('<!-- role:review -->\n## ❌ Review · 5/6 criteria · 1 blocking · 0 suggestions · unit 9/9 · `abc1234`'), 'abc1234');
 });
 
 test('commitOf returns null for a post without a commit', () => {
@@ -88,42 +88,22 @@ test('boardStatus tells an issue without a column from one not on the board', ()
   assert.deepEqual(boardStatus([], 'PVT_ours'), { onBoard: false, status: null });
 });
 
-test('specVersion reads the version number from the design marker', () => {
-  assert.equal(specVersion('<!-- role:design v3 -->\n## Context'), 3);
+test('specVersion reads the version number from the spec marker', () => {
+  assert.equal(specVersion('<!-- role:spec v3 -->\n## Context'), 3);
 });
 
 test('specVersion counts a marker without a version as version 1', () => {
-  assert.equal(specVersion('<!-- role:design -->\n## Context'), 1);
-});
-
-const { designSpec } = require('../scripts/pipeline.js');
-
-test('designSpec drops the Implementation plan an older design comment still carries', () => {
-  const body = '<!-- role:design v2 -->\n## Context\nWhy.\n\n## Risks and open questions\nNone.\n\n## Implementation plan\n<details>\n<summary>2 tasks</summary>\n\n### Task 1\n\n</details>\n';
-  assert.equal(designSpec(body), '<!-- role:design v2 -->\n## Context\nWhy.\n\n## Risks and open questions\nNone.\n');
-});
-
-test('designSpec leaves a design without a plan as it is', () => {
-  const body = '<!-- role:design v3 -->\n## Context\nWhy.\n\n## Risks and open questions\nNone.\n';
-  assert.equal(designSpec(body), body);
+  assert.equal(specVersion('<!-- role:spec -->\n## Context'), 1);
 });
 
 const { specOf } = require('../scripts/pipeline.js');
 
 test('specOf reads the spec from the issue body when it carries the role:spec marker', () => {
-  const issue = { body: '<!-- role:spec v3 -->\n## Context\nWhy.', comments: [{ body: '<!-- role:design v1 -->\n## Context\nOld.', createdAt: '2026-11-01T10:00:00Z' }] };
-  assert.deepEqual(specOf(issue), { body: issue.body, version: 3, source: 'spec' });
+  const issue = { body: '<!-- role:spec v3 -->\n## Context\nWhy.' };
+  assert.deepEqual(specOf(issue), { body: issue.body, version: 3 });
 });
 
-test('specOf falls back to the latest design comment of an issue from before specs lived in the body', () => {
-  const issue = { body: 'As a user I want a greeting.', comments: [
-    { body: '<!-- role:design v1 -->\n## Context\nFirst.', createdAt: '2026-11-01T10:00:00Z' },
-    { body: '<!-- role:design v2 -->\n## Context\nSecond.', createdAt: '2026-11-02T10:00:00Z' },
-  ] };
-  assert.deepEqual(specOf(issue), { body: '<!-- role:design v2 -->\n## Context\nSecond.', version: 2, source: 'design-comment' });
-});
-
-test('specOf is null for an issue with neither', () => {
-  assert.equal(specOf({ body: 'Title only.', comments: [] }), null);
+test('specOf is null for an issue without the marker', () => {
+  assert.equal(specOf({ body: 'Title only.' }), null);
   assert.equal(specOf({ body: null }), null);
 });

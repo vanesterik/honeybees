@@ -289,14 +289,14 @@ if (remainingPlaceholders) {
 // ---------- Markdown summary for the PR comment ----------
 
 const icon = { PASS: '✅', FAILURE: '❌', INCOMPLETE: '⚠️' }[overallStatus];
-// The design version tested against: from the data, or else from story.json next to it
+// The spec version tested against: from the data, or else from story.json next to it
 // (pipeline.js story). A report for an issue needs one; a standalone run has none.
 const storyPath = path.join(evidenceDir, 'story.json');
 const specVersion = Number.isInteger(data.specVersion)
   ? data.specVersion
   : (fs.existsSync(storyPath) ? JSON.parse(fs.readFileSync(storyPath, 'utf8')).specVersion : null);
 if (issue.number && !Number.isInteger(specVersion)) {
-  fail(`no design version for #${issue.number}; save the story next to report-data.json with pipeline.js story ${issue.number} > ${path.relative(process.cwd(), storyPath)}, or set "specVersion"`);
+  fail(`no spec version for #${issue.number}; save the story next to report-data.json with pipeline.js story ${issue.number} > ${path.relative(process.cwd(), storyPath)}, or set "specVersion"`);
 }
 const md = [];
 md.push('<!-- role:test -->');

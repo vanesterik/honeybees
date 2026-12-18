@@ -14,8 +14,6 @@ The workflow around them is deterministic. Every role reads the same inputs from
 
 A hive has no manager. Its workers each take one role (they build comb, nurse, guard, forage) and they coordinate through the comb itself, not by talking to each other: what one bee leaves behind tells the next what to do. This plugin works the same way. Each role does one job in its own context, and the issue, its pull request and the board are the comb they hand over through. The logo is a skep, the woven straw hive beekeepers used for centuries.
 
-The plugin was called **unity** up to version 0.19.0. Run `/honeybees:init` once in a project set up under the old name: it renames the workflow section in `CLAUDE.md` in place, keeping your values, and swaps the `unity` entries in `.claude/settings.json` for `honeybees`.
-
 ## Install
 
 Honeybees builds on these, which it doesn't install itself:
@@ -49,7 +47,7 @@ The repository is its own marketplace.
 
 ## Usage
 
-1. **Set up the project.** Create a GitHub Project with a **Status** field whose options are exactly `Backlog`, `Spec`, `Plan`, `Build`, `Review` and `Done`. On a board from before 0.21.0, rename `Design` to `Spec` and add `Plan` between `Spec` and `Build`. Then, in Claude Code in the repository:
+1. **Set up the project.** Create a GitHub Project with a **Status** field whose options are exactly `Backlog`, `Spec`, `Plan`, `Build`, `Review` and `Done`. Then, in Claude Code in the repository:
 
    ```
    /honeybees:init <owner> <project-number>

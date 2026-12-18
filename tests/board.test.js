@@ -3,8 +3,7 @@ const assert = require('node:assert/strict');
 const { closesIssue, latestResult, nextStep, boardWarnings, boardColumns, columnReport, COLUMNS } = require('../scripts/pipeline.js');
 
 const ICON = { PASS: '✅', FAILURE: '❌', INCOMPLETE: '⚠️', APPROVE: '✅', 'CHANGES REQUESTED': '❌' };
-const testSummary = (status, commit) => `<!-- role:test -->\n## ${ICON[status]} Test\n\n**Commit:** \`${commit}\``;
-const reviewSummary = (verdict, commit) => `<!-- role:review -->\n## ${ICON[verdict]} Review\n\n**Commit:** \`${commit}\``;
+const reviewSummary = (verdict, commit) => `<!-- role:review -->\n## ${ICON[verdict]} Review · 6/6 criteria · 0 blocking · 0 suggestions · unit 9/9 · \`${commit}\``;
 
 test('closesIssue reads the issue number from a closing keyword', () => {
   assert.equal(closesIssue('<!-- role:build -->\nCloses #6\n\n## Summary'), 6);
@@ -20,17 +19,9 @@ test('latestResult reads the newest review result with its status and commit', (
   const entries = [
     { body: reviewSummary('CHANGES REQUESTED', '5e2047c'), createdAt: '2026-11-01T10:00:00Z', url: 'u1' },
     { body: reviewSummary('APPROVE', 'abc1234'), createdAt: '2026-11-01T12:00:00Z', url: 'u2' },
-    { body: '🔨 Built: pointer without a marker', createdAt: '2026-11-01T13:00:00Z', url: 'u3' },
+    { body: 'A comment without a marker', createdAt: '2026-11-01T13:00:00Z', url: 'u3' },
   ];
   assert.deepEqual(latestResult(entries), { role: 'review', status: 'APPROVE', commit: 'abc1234', url: 'u2' });
-});
-
-test('latestResult ignores an old test result on the PR', () => {
-  const entries = [
-    { body: reviewSummary('CHANGES REQUESTED', '5e2047c'), createdAt: '2026-11-01T10:00:00Z', url: 'u1' },
-    { body: testSummary('PASS', 'abc1234'), createdAt: '2026-11-01T12:00:00Z', url: 'u2' },
-  ];
-  assert.deepEqual(latestResult(entries), { role: 'review', status: 'CHANGES REQUESTED', commit: '5e2047c', url: 'u1' });
 });
 
 test('latestResult reads a two-word review verdict', () => {
@@ -38,8 +29,8 @@ test('latestResult reads a two-word review verdict', () => {
   assert.equal(latestResult(entries).status, 'CHANGES REQUESTED');
 });
 
-test('latestResult falls back to the build result when nothing was tested yet', () => {
-  const entries = [{ body: '<!-- role:build -->\nCloses #6', createdAt: '2026-11-01T10:00:00Z', url: 'u1' }];
+test('latestResult falls back to the build result when nothing was reviewed yet', () => {
+  const entries = [{ body: '<!-- role:build -->\n## 🔨 Build · 2 commits · unit 4/4 · `abc1234`', createdAt: '2026-11-01T10:00:00Z', url: 'u1' }];
   assert.deepEqual(latestResult(entries), { role: 'build', status: null, commit: null, url: 'u1' });
 });
 

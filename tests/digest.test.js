@@ -65,20 +65,19 @@ test('formatDigest without a range', () => {
   assert.ok(text.endsWith('· PR #31 · commits not found on main'));
 });
 
-const prBody = '<!-- role:build -->\n**Spec:** v1  \n**Commits:** 3  \n**Unit tests:** 30/30 passed\n\nCloses #8';
-const changes = '<!-- role:review -->\n## ❌ Review\n\n**Criteria met:** 5/6  \n**Findings:** 1 blocking, 0 suggestions  \n**Commit:** `c3d4e5f`';
-// A test result from before the plugin dropped the per-story test.
-const oldTest = '<!-- role:test -->\n## ✅ Test\n\n**Cases:** 8/8 passed  \n**Commit:** `a9b8c7d`';
-const rework = '<!-- role:build -->\n## Rework\n\n**Findings of:** review  \n**Fixed:** 1  \n**Not fixed:** 0';
-const approve = '<!-- role:review -->\n## ✅ Review\n\n**Criteria met:** 6/6  \n**Findings:** 0 blocking, 0 suggestions  \n**Commit:** `a9b8c7d`';
+const plan = '<!-- role:plan -->\n**Spec:** v1 · **Builder:** sonnet · **Skills:** none · **Tasks:** 3 · Closes #8';
+const built = '<!-- role:build -->\n## 🔨 Build · 3 commits · unit 30/30 · `b2c3d4e`';
+const changes = '<!-- role:review -->\n## ❌ Review · 5/6 criteria · 1 blocking · 0 suggestions · unit 30/30 · `c3d4e5f`';
+const rework = '<!-- role:build -->\n## Rework · 1 fixed · 0 not fixed · `d4e5f6a`';
+const approve = '<!-- role:review -->\n## ✅ Review · 6/6 criteria · 0 blocking · 0 suggestions · unit 30/30 · `a9b8c7d`';
 
-test('allRunResults lists every result of the run, reworks included, without old test results', () => {
+test('allRunResults lists every result of the run, reworks included, without the plan', () => {
   const entries = [
     { body: approve, createdAt: '2026-11-05T11:40:00Z', url: 'r1' },
-    { body: prBody, createdAt: '2026-11-05T10:05:00Z', url: 'p1' },
+    { body: plan, createdAt: '2026-11-05T09:00:00Z', url: 'p0' },
+    { body: built, createdAt: '2026-11-05T10:05:00Z', url: 'p1' },
     { body: changes, createdAt: '2026-11-05T10:30:00Z', url: 'v1' },
     { body: rework, createdAt: '2026-11-05T11:00:00Z', url: 'w1' },
-    { body: oldTest, createdAt: '2026-11-05T11:20:00Z', url: 't2' },
     { body: 'plain comment', createdAt: '2026-11-05T11:21:00Z', url: 'x' },
   ];
   assert.deepEqual(allRunResults(entries, '2026-11-05T10:00:00Z').map((r) => [r.role, r.url]), [
