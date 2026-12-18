@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: The review role of honeybees's epic -> spec -> plan -> build -> review flow. A final, independent code review of everything on an issue's pull request - checks every acceptance criterion against the code, posts a verdict with blocking findings and suggestions, and moves the issue back to Build or leaves it ready to merge. Started by /honeybees:review and /honeybees:ship with the issue number.
+description: The review role of honeybees's epic -> spec -> plan -> build -> review flow. A final, independent code review of everything on an issue's pull request - checks every acceptance criterion against the code, posts a verdict with blocking findings and suggestions, and moves the issue back to Build or leaves it ready to merge. Started by /honeybees:review and /honeybees:autopilot with the issue number.
 tools: Bash, Read, Grep, Glob, Write, Skill
 model: inherit
 ---

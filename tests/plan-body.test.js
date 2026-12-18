@@ -3,7 +3,7 @@
 // build result in it.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { prForIssue, closesIssue, latestResult, runResults, signOffs, boardWarnings, formatSummary, latestRoleComment, commitOf } = require('../scripts/pipeline.js');
+const { prForIssue, closesIssue, latestResult, allRunResults, boardWarnings, latestRoleComment, commitOf } = require('../scripts/pipeline.js');
 const { renderPlan } = require('../skills/plan/references/plan-tasks');
 
 const source = '**Builder:** sonnet\n**Skills:** none\n\n## Task 1: Greet in Dutch (AC1)\n\n**Files:**\n- Modify: `greet.js`\n';
@@ -22,15 +22,9 @@ test('the PR body is found as the plan, and names no commit', () => {
   assert.equal(commitOf(body), null);
 });
 
-test('the plan is no build result: the board, the summary and the sign-offs wait for the handover', () => {
+test('the plan is no build result: the board and the digest wait for the handover', () => {
   assert.equal(latestResult(entries), null);
-  assert.deepEqual(runResults(entries, '2026-11-05T08:00:00Z'), []);
-  assert.deepEqual(signOffs(entries), []);
-});
-
-test('a build that stopped before its handover is summarised as no result, with the PR', () => {
-  const summary = formatSummary({ number: 9, title: 'Greet in Dutch', pr: { number: 10 }, column: 'Build', next: '/honeybees:ship 9', results: runResults(entries) });
-  assert.equal(summary, '**#9 Greet in Dutch** · PR #10\n\nNo role posted a result in this run.\n\n**Column:** Build → `/honeybees:ship 9`');
+  assert.deepEqual(allRunResults(entries, '2026-11-05T08:00:00Z'), []);
 });
 
 test('the draft PR raises no board warning for an issue on the board', () => {

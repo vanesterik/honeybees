@@ -7,7 +7,7 @@ allowed-tools: Agent, Bash
 
 # Review
 
-Run the review role on one issue. The role itself is the `honeybees:reviewer` agent, which runs in a fresh context: nothing of this conversation reaches it, and GitHub is its only input. To run build and review one after the other, use `/honeybees:ship` instead.
+Run the review role on one issue. The role itself is the `honeybees:reviewer` agent, which runs in a fresh context: nothing of this conversation reaches it, and GitHub is its only input.
 
 ISSUE: $ARGUMENTS (a number, `#42`, an issue or PR URL, or empty)
 
@@ -26,5 +26,5 @@ ISSUE: $ARGUMENTS (a number, `#42`, an issue or PR URL, or empty)
    | Column | Next step |
    | --- | --- |
    | **Review** | Ready to merge: read the pull request commit by commit and merge it with a rebase. |
-   | **Build** | Changes requested: `/honeybees:build <n>` reworks them, or `/honeybees:ship <n>` reworks them and runs the rest. |
+   | **Build** | Changes requested: `/honeybees:build <n>` reworks them. |
    | Any other | The agent stopped before its work; its report says why. |

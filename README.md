@@ -83,28 +83,27 @@ The repository is its own marketplace.
 
    With Superpowers' writing-plans, against the code and the plans of the stories ahead of it, it writes the plan: one task per commit, each with its files, unit tests and criteria. It names the builder's model (`haiku` for a plan of at most 4 tasks over 6 files that leaves nothing to guess, otherwise `sonnet`) and the pattern skills the builder must load. It opens `feature/<issue>-<slug>` and a draft pull request whose body is the plan: one header line, a task index, and each task folded. You read it on GitHub and approve it in the conversation; then the issue moves to **Plan**.
 
-6. **Ship it**, from a fresh session: run `/clear` first, or open a new session.
+6. **Build it, then review it**, from a fresh session: run `/clear` first, or open a new session.
 
    ```
-   /honeybees:ship <issue>
+   /honeybees:build <issue>
+   /honeybees:review <issue>
    ```
 
-   Spec and plan are on GitHub, and that is all the roles read. A session that still holds those conversations would send them along again on every turn of the run, for nothing.
-
-   This runs the builder and the reviewer one after the other, each as its own agent with a fresh context. After each agent it reads the board, and goes on only if the issue moved to the next column. At the end it prints one line per role with its result and link, then the column and the next step, written by a script from what the roles posted.
+   Spec and plan are on GitHub, and that is all the roles read. A session that still holds those conversations would send them along again on every turn, for nothing. Each command runs its role as its own agent with a fresh context, shows its report, and names the next step.
 
    - **The builder** (`honeybees:builder`) runs on the model the plan names, and loads every pattern skill the plan names before its first task. It moves the issue to **Build**, rebases the branch onto the latest `main`, checks the plan against the code as it is now, and carries it out task by task with unit tests written first, pushing each task as its own commit (the empty `Plan #<issue>` commit the plan step needed is dropped). At handover it posts the build result on the PR, one line with the commit count, the unit tests and the head commit, plus only the criteria no unit test reaches and its deviations from the plan, marks the PR ready, and moves the issue to **Review**. A script refuses the handover if the skills it loaded aren't the plan's.
    - **The reviewer** (`honeybees:reviewer`) reads the whole diff once against the spec and the plan, runs the unit tests itself, and posts a verdict: one line with every count, then only the criteria not met, the blocking findings, and the suggestions folded. Blocking findings send the issue back to **Build**. An approval leaves it in **Review**, ready for you.
 
-7. **If it stops early**, its report says why. Blocking findings put the issue back in **Build**: run `/honeybees:ship <issue>` again, and the builder reworks the findings (always on `sonnet`) before review runs again. Each role runs at most once per `/honeybees:ship`. To run a single role, use `/honeybees:build` or `/honeybees:review`.
+7. **Rework.** Blocking findings put the issue back in **Build**: run `/honeybees:build <issue>` again, and the builder reworks the findings (always on `sonnet`), then `/honeybees:review <issue>`.
 
-8. **Or let autopilot ship and merge them all**, also from a fresh session:
+8. **Or let autopilot build, review and merge them all**, also from a fresh session:
 
    ```
    /honeybees:autopilot
    ```
 
-   It takes every story in **Plan**, top of the column first (drag the cards to set the order), runs the builder and reviewer on each as `/honeybees:ship` does, and merges it. The merge gate is a check a script enforces: `pipeline.js merge` rebase-merges a pull request only when the reviewer's approval is on its head commit and CI is green, waiting up to 8 minutes for running checks. When a story merges, the issue closes and moves to **Done**, its epic closes once its last story has, and the next story starts from the updated `main`. Leave the session open while it runs.
+   It takes every story in **Plan**, top of the column first (drag the cards to set the order), runs the builder and then the reviewer on each, and merges it. The merge gate is a check a script enforces: `pipeline.js merge` rebase-merges a pull request only when the reviewer's approval is on its head commit and CI is green, waiting up to 8 minutes for running checks. When a story merges, the issue closes and moves to **Done**, its epic closes once its last story has, and the next story starts from the updated `main`. Leave the session open while it runs.
 
    - **Rework.** Blocking findings go back to the builder up to `autopilot.maxReworks` times (in `.claude/pipeline.json`, default 2).
    - **The first stuck story ends the run**, because stories planned together usually depend on each other. The story gets the `autopilot:stopped` label and a comment saying why; one that stopped in Build moves to **Plan**, since a plan that didn't hold up is the likely cause.
@@ -112,7 +111,7 @@ The repository is its own marketplace.
    - **The digest.** The run ends with one summary written by a script: each merged story with its PR and the commit range it landed on `main`, the story it stopped at with every role result of the run, and what still waits in **Plan**.
    - **Where a person must merge**, protect `main` on GitHub. Autopilot then stops at the refused merge instead of going around it.
 
-9. **Merge**, after `/honeybees:ship` (autopilot merges for you). Review the pull request commit by commit and merge it with a rebase, so each task stays its own commit on `main`.
+9. **Merge**, after an approval (autopilot merges for you). Review the pull request commit by commit and merge it with a rebase, so each task stays its own commit on `main`.
 
 10. **Test the whole project**, when you choose, for example at the end of an epic:
 
@@ -144,7 +143,7 @@ flowchart TB
     Plan["<b>Plan</b><br/>plan in the draft PR's body"]
     Done["<b>Done</b><br/>merged"]
 
-    subgraph ship ["/honeybees:ship or /honeybees:autopilot: one agent per role, each with a fresh context"]
+    subgraph roles ["/honeybees:build and /honeybees:review, or /honeybees:autopilot: one agent per role, each with a fresh context"]
         Build["<b>Build</b><br/>implementation or rework"]
         Review["<b>Review</b><br/>final code review"]
     end
@@ -169,7 +168,6 @@ The spec is the issue body (`<!-- role:spec v<n> -->`) and the plan is the PR bo
 | `/honeybees:epic <document>` | Splits a product research document into an epic and its stories with you, and creates them: the stories as the epic's title-only sub-issues, in order, in Backlog |
 | `/honeybees:spec [issue]` | Works out a story's spec and acceptance criteria with you, writes it into the issue body, and moves the issue to Spec once you approve the posted version |
 | `/honeybees:plan [issue]` | Writes a story's plan with you, opens its branch and draft PR with the plan as the body, names the builder's model and skills, and moves the issue to Plan once you approve |
-| `/honeybees:ship <issue>` | Runs the builder and reviewer agents one after the other, from the issue's current column, as long as each one moves it on |
 | `/honeybees:autopilot` | Builds, reviews and merges every story in Plan, top first, through `pipeline.js merge`; stops the run at the first story that can't get to `main` and ends with a digest |
 | `/honeybees:status` | Shows every issue on the board per column, with its pull request, latest result and next command, and warns about what the columns don't show; changes nothing |
 | `/honeybees:build <issue>` | Runs the builder agent on the plan's model: carries out the plan task by task with test-first unit tests, posts the build result, and moves the issue to Review; also reworks review findings |

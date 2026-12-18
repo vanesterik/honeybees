@@ -48,7 +48,7 @@ test('formatStopComment says why the run stopped and how to continue', () => {
     '<!-- autopilot:stopped -->',
     '**Autopilot stopped at #8:** failed test after 2 reworks',
     'https://x/c1',
-    'Move the story back to Build to try again, or finish it with /honeybees:ship 8; the next /honeybees:autopilot continues from there.',
+    'Move the story back to Build to try again, or finish it with /honeybees:build 8 and /honeybees:review 8; the next /honeybees:autopilot continues from there.',
   ].join('\n\n'));
   assert.ok(!formatStopComment({ number: 8, reason: 'r' }).includes('undefined'));
 });

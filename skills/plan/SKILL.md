@@ -95,4 +95,4 @@ node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" status <n> Plan
 
 ## Finish
 
-In three lines: the PR URL, the task count with the builder and its skills, and the column. Then the next step: `/honeybees:plan` for the next story, or, once the stories are planned, `/honeybees:ship <n>` or `/honeybees:autopilot` in a fresh session (`/clear` first).
+In three lines: the PR URL, the task count with the builder and its skills, and the column. Then the next step: `/honeybees:plan` for the next story, or, once the stories are planned, `/honeybees:build <n>` or `/honeybees:autopilot` in a fresh session (`/clear` first).

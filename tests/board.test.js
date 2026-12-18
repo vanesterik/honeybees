@@ -52,9 +52,9 @@ test('nextStep sends a Backlog issue to spec and a Spec issue to plan', () => {
   assert.equal(nextStep({ number: 3, column: 'Spec' }), '/honeybees:plan 3');
 });
 
-test('nextStep ships an issue in Plan or Build', () => {
-  assert.equal(nextStep({ number: 6, column: 'Plan' }), '/honeybees:ship 6');
-  assert.equal(nextStep({ number: 6, column: 'Build' }), '/honeybees:ship 6');
+test('nextStep builds an issue in Plan or Build', () => {
+  assert.equal(nextStep({ number: 6, column: 'Plan' }), '/honeybees:build 6');
+  assert.equal(nextStep({ number: 6, column: 'Build' }), '/honeybees:build 6');
 });
 
 test('nextStep has nothing for Done', () => {
@@ -66,9 +66,9 @@ test('nextStep marks an approval of the PR head as ready to merge', () => {
   assert.equal(nextStep(issue), 'ready to merge');
 });
 
-test('nextStep ships an issue in Review whose approval is for an older commit', () => {
+test('nextStep reviews again an issue in Review whose approval is for an older commit', () => {
   const issue = { number: 6, column: 'Review', pr: { headSha: 'fff0000aaa' }, latest: { role: 'review', status: 'APPROVE', commit: 'abc1234' } };
-  assert.equal(nextStep(issue), '/honeybees:ship 6');
+  assert.equal(nextStep(issue), '/honeybees:review 6');
 });
 
 test('nextStep has nothing for a Done issue', () => {
@@ -110,10 +110,10 @@ const overview = {
     { name: 'Backlog', issues: [{ number: 17, title: 'Guest checkout', next: '/honeybees:spec 17' }] },
     { name: 'Spec', issues: [] },
     { name: 'Plan', issues: [] },
-    { name: 'Build', issues: [{ number: 18, title: 'Greeting count', pr: { number: 20, draft: true }, latest: { role: 'build', status: null, commit: null }, next: '/honeybees:ship 18' }] },
+    { name: 'Build', issues: [{ number: 18, title: 'Greeting count', pr: { number: 20, draft: true }, latest: { role: 'build', status: null, commit: null }, next: '/honeybees:build 18' }] },
     { name: 'Review', issues: [
       { number: 15, title: 'Custom greeting word', pr: { number: 16, draft: false }, latest: { role: 'review', status: 'APPROVE', commit: '6e43f62' }, next: 'ready to merge' },
-      { number: 23, title: 'Version flag', pr: { number: 24, draft: false }, latest: null, next: '/honeybees:ship 23' },
+      { number: 23, title: 'Version flag', pr: { number: 24, draft: false }, latest: null, next: '/honeybees:review 23' },
     ] },
     { name: 'Done', issues: [{ number: 1 }, { number: 2 }] },
   ],
@@ -126,11 +126,11 @@ test('formatBoard lists each column with issues, its result and next step', () =
     '- #17 Guest checkout → `/honeybees:spec 17`',
     '',
     '**Build** (1)',
-    '- #18 Greeting count · PR #20 (draft) · 🔨 Built → `/honeybees:ship 18`',
+    '- #18 Greeting count · PR #20 (draft) · 🔨 Built → `/honeybees:build 18`',
     '',
     '**Review** (2)',
     '- #15 Custom greeting word · PR #16 · ✅ Review APPROVE on `6e43f62` → ready to merge',
-    '- #23 Version flag · PR #24 · no result yet → `/honeybees:ship 23`',
+    '- #23 Version flag · PR #24 · no result yet → `/honeybees:review 23`',
     '',
     'Empty: Spec, Plan · Done: 2',
   ].join('\n'));
@@ -138,10 +138,10 @@ test('formatBoard lists each column with issues, its result and next step', () =
 
 test('formatBoard marks requested changes with a cross', () => {
   const failing = { columns: [{ name: 'Build', issues: [
-    { number: 8, title: 'B', pr: { number: 9 }, latest: { role: 'review', status: 'CHANGES REQUESTED', commit: 'abc1234' }, next: '/honeybees:ship 8' },
+    { number: 8, title: 'B', pr: { number: 9 }, latest: { role: 'review', status: 'CHANGES REQUESTED', commit: 'abc1234' }, next: '/honeybees:build 8' },
   ] }], warnings: [] };
   const lines = formatBoard(failing).split('\n');
-  assert.equal(lines[1], '- #8 B · PR #9 · ❌ Review CHANGES REQUESTED on `abc1234` → `/honeybees:ship 8`');
+  assert.equal(lines[1], '- #8 B · PR #9 · ❌ Review CHANGES REQUESTED on `abc1234` → `/honeybees:build 8`');
 });
 
 test('formatBoard says so when the board has no open work', () => {

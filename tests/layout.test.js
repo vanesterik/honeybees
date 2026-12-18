@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { reviewVerdict, reworkOf, latestResult, signOffs, runResults, reworksSince, commitOf } = require('../scripts/pipeline.js');
+const { reviewVerdict, reworkOf, latestResult, allRunResults, reworksSince, commitOf } = require('../scripts/pipeline.js');
 
 const testPost = (icon) => `<!-- role:test -->\n## ${icon} Test\n\n**Spec:** v1  \n**Cases:** 5/5 passed  \n**Criteria tested:** 4/4  \n**Environment:** local  \n**Commit:** \`adcc769\``;
 const reviewPost = (icon) => `<!-- role:review -->\n## ${icon} Review\n\n**Spec:** v1  \n**Criteria met:** 4/4  \n**Findings:** 0 blocking, 2 suggestions  \n**Tests run:** unit 62/62, integration 99/99  \n**Commit:** \`71a3e37\``;
@@ -19,21 +19,20 @@ test('reworkOf reads whose findings a rework answers, and its counts', () => {
 
 test('an old rework of test findings still reads as one, in the summaries', () => {
   assert.deepEqual(reworkOf(reworkPost('test')), { role: 'test', fixed: 2, notFixed: 1 });
-  const [result] = runResults([{ body: reworkPost('test'), createdAt: '2026-11-05T09:00:00Z', url: 'w' }], '2026-11-05T08:00:00Z');
+  const [result] = allRunResults([{ body: reworkPost('test'), createdAt: '2026-11-05T09:00:00Z', url: 'w' }], '2026-11-05T08:00:00Z');
   assert.equal(result.line, '🔨 Rework of test findings: 2 fixed, 1 not fixed');
 });
 
-test('latestResult and signOffs read the new headings, and skip old test posts', () => {
+test('latestResult reads the new headings, and skips old test posts', () => {
   const entries = [
     { body: testPost('✅'), createdAt: '2026-11-05T10:00:00Z', url: 't' },
     { body: reviewPost('✅'), createdAt: '2026-11-05T10:10:00Z', url: 'r' },
   ];
   assert.deepEqual(latestResult(entries), { role: 'review', status: 'APPROVE', commit: '71a3e37', url: 'r' });
-  assert.deepEqual(signOffs(entries), [{ role: 'review', commit: '71a3e37' }]);
 });
 
 test('the summaries keep their words, read from the new layout', () => {
-  const results = runResults([
+  const results = allRunResults([
     { body: reworkPost('review'), createdAt: '2026-11-05T09:00:00Z', url: 'w' },
     { body: testPost('✅'), createdAt: '2026-11-05T10:00:00Z', url: 't' },
     { body: reviewPost('❌'), createdAt: '2026-11-05T10:10:00Z', url: 'r' },
@@ -56,13 +55,12 @@ test('a build result and a rework read from their heading lines', () => {
   assert.equal(reworkOf(buildPost), null);
   assert.equal(commitOf(buildPost), 'abc1234');
   assert.equal(commitOf(newRework), '9f3c2a1');
-  const results = runResults([
+  const results = allRunResults([
     { body: buildPost, createdAt: '2026-11-05T09:00:00Z', url: 'b' },
     { body: newRework, createdAt: '2026-11-05T10:00:00Z', url: 'w' },
   ], '2026-11-05T08:00:00Z');
-  assert.deepEqual(results.map((r) => r.line), ['🔨 Rework of review findings: 2 fixed, 1 not fixed']);
-  assert.deepEqual(runResults([{ body: buildPost, createdAt: '2026-11-05T09:00:00Z', url: 'b' }]).map((r) => r.line), ['🔨 Build: 4 commits, unit tests 30/30']);
-  assert.deepEqual(signOffs([{ body: buildPost, createdAt: '2026-11-05T09:00:00Z' }, { body: newRework, createdAt: '2026-11-05T10:00:00Z' }]), [{ role: 'build', commit: 'abc1234' }, { role: 'build', commit: '9f3c2a1' }]);
+  assert.deepEqual(results.map((r) => r.line), ['🔨 Build: 4 commits, unit tests 30/30', '🔨 Rework of review findings: 2 fixed, 1 not fixed']);
+  assert.deepEqual(allRunResults([{ body: buildPost, createdAt: '2026-11-05T09:00:00Z', url: 'b' }]).map((r) => r.line), ['🔨 Build: 4 commits, unit tests 30/30']);
   assert.equal(reworksSince([{ body: newRework, createdAt: '2026-11-05T10:00:00Z' }], '2026-11-05T09:00:00Z'), 1);
 });
 
@@ -73,8 +71,7 @@ test('a review reads its verdict, counts and commit from its heading line', () =
   assert.equal(reviewVerdict(newReview('✅', 0)), 'APPROVE');
   assert.equal(commitOf(newReview('✅', 0)), '71a3e37');
   assert.deepEqual(latestResult([{ body: newReview('✅', 0), createdAt: '2026-11-05T10:00:00Z', url: 'r' }]), { role: 'review', status: 'APPROVE', commit: '71a3e37', url: 'r' });
-  assert.deepEqual(signOffs([{ body: newReview('✅', 0), createdAt: '2026-11-05T10:00:00Z' }]), [{ role: 'review', commit: '71a3e37' }]);
-  assert.deepEqual(runResults([{ body: newReview('❌', 1), createdAt: '2026-11-05T10:00:00Z', url: 'r' }]).map((r) => r.line), [
+  assert.deepEqual(allRunResults([{ body: newReview('❌', 1), createdAt: '2026-11-05T10:00:00Z', url: 'r' }]).map((r) => r.line), [
     '❌ Review CHANGES REQUESTED on `71a3e37`: 5/6 criteria met, 1 blocking, 1 suggestion',
   ]);
 });
