@@ -2,9 +2,10 @@
 // Turns the review role's review-data.json into review.md, the PR review comment.
 // - the verdict and every count are computed here, never trusted from the input
 // - a criterion not met or a failed test run needs a blocking finding, so the verdict can't contradict the tables
-// - every criterion of the design is reviewed: the design version, the criteria and their wording come from
+// - every criterion of the spec is reviewed: the spec version, the criteria and their wording come from
 //   story.json (pipeline.js story) next to the data, not from the review
-// - the criteria table shows each criterion's wording and status; the code cited for it goes in a folded list below
+// - every criterion cites the code that meets or fails it, but only the criteria not met are shown
+// - one heading line holds the verdict and the counts; empty sections are left out, suggestions are folded
 // - review.md avoids GitHub autolinks and mentions: @words are wrapped in backticks
 const fs = require('fs');
 const path = require('path');
@@ -47,10 +48,10 @@ const storyPath = path.join(dir, 'story.json');
 if (!fs.existsSync(storyPath)) fail(`no story.json next to it; save it with pipeline.js story ${issue.number} > ${path.relative(process.cwd(), storyPath)}`);
 const story = JSON.parse(fs.readFileSync(storyPath, 'utf8'));
 const designCriteria = Array.isArray(story.criteria) ? story.criteria : [];
-if (!Number.isInteger(story.specVersion) || !designCriteria.length) fail(`story.json has no design version or no criteria; save it again with pipeline.js story ${issue.number}`);
+if (!Number.isInteger(story.specVersion) || !designCriteria.length) fail(`story.json has no spec version or no criteria; save it again with pipeline.js story ${issue.number}`);
 const wording = Object.fromEntries(designCriteria.map((criterion) => [criterion.id, criterion.text]));
 const criteria = Array.isArray(data.criteria) ? data.criteria : [];
-if (criteria.length !== designCriteria.length) fail(`the design has ${designCriteria.length} criteria and the review lists ${criteria.length}; review every one`);
+if (criteria.length !== designCriteria.length) fail(`the spec has ${designCriteria.length} criteria and the review lists ${criteria.length}; review every one`);
 criteria.forEach((criterion, index) => {
   const expected = `AC${index + 1}`;
   if (!criterion || criterion.id !== expected) fail(`criteria must be AC1, AC2, ... in order; entry ${index + 1} is "${criterion && criterion.id}", expected ${expected}`);
@@ -90,11 +91,6 @@ if ((unmet.length || failedRuns.length) && !blocking.length) {
   fail(`${reasons.join(', ')}, so at least one blocking finding must say why`);
 }
 
-const declined = (Array.isArray(data.declined) ? data.declined : []).map((entry, index) => {
-  if (!entry || !nonEmpty(entry.behaviour) || !nonEmpty(entry.reason)) fail(`declined ${index + 1} needs a "behaviour" and a "reason"`);
-  return entry;
-});
-
 // ---------- compute the verdict (never taken from input) ----------
 
 const verdict = blocking.length ? 'CHANGES REQUESTED' : 'APPROVE';
@@ -104,58 +100,25 @@ if (data.verdict && String(data.verdict).toUpperCase() !== verdict) {
 
 // ---------- Markdown for the PR review comment ----------
 
-const findingList = (list) => {
-  if (!list.length) return ['None.'];
-  return list.flatMap((finding, index) => [
-    `${index + 1}. **${cell(finding.title)}** · ${code(finding.where)}`,
-    `   ${cell(finding.body)}`,
-  ]);
-};
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+const findingList = (list) => list.flatMap((finding, index) => [
+  `${index + 1}. **${cell(finding.title)}** · ${code(finding.where)}`,
+  `   ${cell(finding.body)}`,
+]);
 
-const md = [];
-md.push('<!-- role:review -->');
-// The heading carries the verdict as an icon, as the tables do: ✅ approved, ❌ changes requested.
-md.push(`## ${blocking.length ? '❌' : '✅'} Review`);
-md.push('');
-md.push(`**Spec:** v${story.specVersion}  `);
-md.push(`**Criteria met:** ${criteria.length - unmet.length}/${criteria.length}  `);
-md.push(`**Findings:** ${blocking.length} blocking, ${suggestions.length} ${suggestions.length === 1 ? 'suggestion' : 'suggestions'}  `);
-md.push(`**Tests run:** ${runs.map((run) => `${run.kind} ${run.passed}/${run.total}`).join(', ')}  `);
-md.push(`**Commit:** ${code(data.commit.trim().slice(0, 7))}`);
-md.push('');
-md.push('### Acceptance criteria');
-md.push('');
-md.push('| Criterion | Description | Status |');
-md.push('| --- | --- | --- |');
-for (const criterion of criteria) {
-  md.push(`| ${criterion.id} | ${cell(wording[criterion.id])} | ${criterion.met ? '✅' : '❌'} |`);
+// One heading line carries the verdict and every count; below it only what needs work: the criteria
+// not met, the blocking findings, and the suggestions folded. An approval of a story that meets every
+// criterion is the heading alone, plus any suggestions.
+const md = [
+  '<!-- role:review -->',
+  `## ${blocking.length ? '❌' : '✅'} Review · ${criteria.length - unmet.length}/${criteria.length} criteria · ${blocking.length} blocking · ${plural(suggestions.length, 'suggestion')} · ${runs.map((run) => `${run.kind} ${run.passed}/${run.total}`).join(', ')} · ${code(data.commit.trim().slice(0, 7))}`,
+];
+if (unmet.length) {
+  md.push('', '### Criteria not met', '', '| Criterion | Where |', '| --- | --- |');
+  md.push(...unmet.map((criterion) => `| ${criterion.id}: ${cell(wording[criterion.id])} | ${(criterion.where || []).map(code).join(', ') || '—'} |`));
 }
-md.push('');
-// The code cited per criterion, folded: the evidence stays on the record without crowding the table.
-md.push('<details>');
-md.push('<summary>Where each criterion is met</summary>');
-md.push('');
-for (const criterion of criteria) {
-  md.push(`- **${criterion.id}** ${(criterion.where || []).map(code).join(', ') || '—'}`);
-}
-md.push('');
-md.push('</details>');
-md.push('');
-md.push('### Blocking');
-md.push('');
-md.push(...findingList(blocking));
-md.push('');
-md.push('### Suggestions');
-md.push('');
-md.push(...findingList(suggestions));
-md.push('');
-md.push('### Strengths');
-md.push('');
-md.push(nonEmpty(data.strengths) ? mentions(data.strengths.trim()) : 'None.');
-md.push('');
-md.push('### Declined to judge');
-md.push('');
-md.push(...(declined.length ? declined.map((entry) => `- ${cell(entry.behaviour)}: ${cell(entry.reason)}`) : ['None.']));
+if (blocking.length) md.push('', '### Blocking', '', ...findingList(blocking));
+if (suggestions.length) md.push('', '<details>', `<summary>${plural(suggestions.length, 'suggestion')}</summary>`, '', ...findingList(suggestions), '', '</details>');
 
 fs.writeFileSync(reviewPath, md.join('\n') + '\n');
 console.log(JSON.stringify({ verdict, review: reviewPath, criteriaMet: criteria.length - unmet.length, totalCriteria: criteria.length, blocking: blocking.length, suggestions: suggestions.length }));

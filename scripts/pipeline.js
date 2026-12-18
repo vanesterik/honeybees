@@ -275,10 +275,10 @@ const roleEntries = (number, found) => {
 
 // ---------- role results ----------
 
-// The outcome a review post carries as the icon in its heading (## ✅ Review, ## ❌ Review).
-// ⚠ may come with or without its variation selector.
+// The outcome a review post carries as the icon in its heading (## ✅ Review · 6/6 criteria · ..., or an
+// older post's bare ## ❌ Review). ⚠ may come with or without its variation selector.
 const headingIcon = (body, role) => {
-  const icon = ((body || '').match(new RegExp(`^##\\s+(✅|❌|⚠\uFE0F?)\\s+${role}\\s*$`, 'mu')) || [])[1];
+  const icon = ((body || '').match(new RegExp(`^##\\s+(✅|❌|⚠\uFE0F?)\\s+${role}(?:\\s+·.*)?\\s*$`, 'mu')) || [])[1];
   return icon ? icon.replace('\uFE0F', '') : null;
 };
 const REVIEW_VERDICT = { '✅': 'APPROVE', '❌': 'CHANGES REQUESTED' };
@@ -410,8 +410,10 @@ const resultLine = (role, body) => {
   const commit = commitOf(body);
   const on = commit ? ` on \`${commit}\`` : '';
   const verdict = reviewVerdict(body);
-  const criteria = (field(body, 'Criteria met') || '').match(/^\d+\/\d+/);
-  const findings = field(body, 'Findings');
+  // The heading's counts (## ✅ Review · 6/6 criteria · 0 blocking · 2 suggestions · ...), or an older post's fields.
+  const heading = body.match(/^##\s+\S+\s+Review\s+·\s+(\d+\/\d+)\s+criteria\s+·\s+(\d+\s+blocking)\s+·\s+(\d+\s+suggestions?)/mu);
+  const criteria = heading ? [heading[1]] : (field(body, 'Criteria met') || '').match(/^\d+\/\d+/);
+  const findings = heading ? `${heading[2]}, ${heading[3]}` : field(body, 'Findings');
   const counts = [criteria && `${criteria[0]} criteria met`, findings].filter(Boolean);
   return `${RESULT_ICONS[verdict] || '❔'} Review ${verdict || 'unknown'}${on}${counts.length ? `: ${counts.join(', ')}` : ''}`;
 };
