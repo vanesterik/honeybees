@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { reviewVerdict, reworkOf, latestResult, signOffs, runResults, reworksSince, formatPointer } = require('../scripts/pipeline.js');
+const { reviewVerdict, reworkOf, latestResult, signOffs, runResults, reworksSince, commitOf } = require('../scripts/pipeline.js');
 
 const testPost = (icon) => `<!-- role:test -->\n## ${icon} Test\n\n**Spec:** v1  \n**Cases:** 5/5 passed  \n**Criteria tested:** 4/4  \n**Environment:** local  \n**Commit:** \`adcc769\``;
 const reviewPost = (icon) => `<!-- role:review -->\n## ${icon} Review\n\n**Spec:** v1  \n**Criteria met:** 4/4  \n**Findings:** 0 blocking, 2 suggestions  \n**Tests run:** unit 62/62, integration 99/99  \n**Commit:** \`71a3e37\``;
@@ -17,11 +17,10 @@ test('reworkOf reads whose findings a rework answers, and its counts', () => {
   assert.equal(reworkOf(testPost('✅')), null);
 });
 
-test('an old rework of test findings still reads as one, in the summaries and the pointer', () => {
+test('an old rework of test findings still reads as one, in the summaries', () => {
   assert.deepEqual(reworkOf(reworkPost('test')), { role: 'test', fixed: 2, notFixed: 1 });
   const [result] = runResults([{ body: reworkPost('test'), createdAt: '2026-11-05T09:00:00Z', url: 'w' }], '2026-11-05T08:00:00Z');
   assert.equal(result.line, '🔨 Rework of test findings: 2 fixed, 1 not fixed');
-  assert.equal(formatPointer('build', { body: reworkPost('test'), url: 'w' }), '🔨 Reworked test findings: w');
 });
 
 test('latestResult and signOffs read the new headings, and skip old test posts', () => {
@@ -43,13 +42,26 @@ test('the summaries keep their words, read from the new layout', () => {
     '🔨 Rework of review findings: 2 fixed, 1 not fixed',
     '❌ Review CHANGES REQUESTED on `71a3e37`: 4/4 criteria met, 0 blocking, 2 suggestions',
   ]);
-  assert.equal(formatPointer('review', { body: reviewPost('✅'), url: 'r' }), '✅ Review APPROVE: r');
 });
 
 test('a rework in the new layout counts toward the rework limit', () => {
   assert.equal(reworksSince([{ body: reworkPost('review'), createdAt: '2026-11-05T10:00:00Z' }], '2026-11-05T09:00:00Z'), 1);
 });
 
-test('a rework post without a known role has no pointer', () => {
-  assert.throws(() => formatPointer('build', { body: '<!-- role:build -->\n## Rework\n\n**Fixed:** 1', url: 'w' }), /Findings of/);
+const buildPost = '<!-- role:build -->\n## 🔨 Build · 4 commits · unit 30/30 · `abc1234`\n\n<details>\n<summary>How to run it</summary>\n</details>';
+const newRework = '<!-- role:build -->\n## Rework · 2 fixed · 1 not fixed · `9f3c2a1`\n\n| Finding | Fix | Commit |';
+
+test('a build result and a rework read from their heading lines', () => {
+  assert.deepEqual(reworkOf(newRework), { role: 'review', fixed: 2, notFixed: 1 });
+  assert.equal(reworkOf(buildPost), null);
+  assert.equal(commitOf(buildPost), 'abc1234');
+  assert.equal(commitOf(newRework), '9f3c2a1');
+  const results = runResults([
+    { body: buildPost, createdAt: '2026-11-05T09:00:00Z', url: 'b' },
+    { body: newRework, createdAt: '2026-11-05T10:00:00Z', url: 'w' },
+  ], '2026-11-05T08:00:00Z');
+  assert.deepEqual(results.map((r) => r.line), ['🔨 Rework of review findings: 2 fixed, 1 not fixed']);
+  assert.deepEqual(runResults([{ body: buildPost, createdAt: '2026-11-05T09:00:00Z', url: 'b' }]).map((r) => r.line), ['🔨 Build: 4 commits, unit tests 30/30']);
+  assert.deepEqual(signOffs([{ body: buildPost, createdAt: '2026-11-05T09:00:00Z' }, { body: newRework, createdAt: '2026-11-05T10:00:00Z' }]), [{ role: 'build', commit: 'abc1234' }, { role: 'build', commit: '9f3c2a1' }]);
+  assert.equal(reworksSince([{ body: newRework, createdAt: '2026-11-05T10:00:00Z' }], '2026-11-05T09:00:00Z'), 1);
 });

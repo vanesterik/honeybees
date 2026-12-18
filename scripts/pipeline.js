@@ -11,7 +11,7 @@
 //   pipeline.js check-spec <issue> <file>       exit 1 unless the issue body is the generated body.md
 //   pipeline.js comments <issue> <role>         latest <!-- role:<role> --> comment on the issue or its PR, as JSON
 //   pipeline.js plan <issue>                    the plan source (plan.md) from the draft PR's body, as markdown
-//   pipeline.js pr <issue>                      the open PR for the issue (number, url, branch, head SHA), as JSON
+//   pipeline.js pr <issue>                      the open PR for the issue (number, url, branch, head SHA, draft), as JSON
 //   pipeline.js queue <Column>                  issues of this repo in a board column, as JSON
 //   pipeline.js check <issue> <Column>          exit 1 unless the issue is in this column; prints its column as JSON
 //   pipeline.js column <issue>                  the issue's column as JSON, exit 0 in any column (1 only when not on the board)
@@ -22,8 +22,6 @@
 //   pipeline.js summary <issue> [--since <ISO time>] [--markdown]
 //                                               the build and review results posted since the time, with the column
 //                                               and next step, as JSON (--markdown: the summary /honeybees:ship prints)
-//   pipeline.js pointer <issue> <role> [--post] the one-line pointer to the role's latest output, for the issue timeline
-//                                               (--post: post it on the issue)
 //   pipeline.js merge <issue> [--check]         merge the PR with a rebase when approved on its head and CI is green
 //                                               (waits up to 8 minutes for running checks); exit 1 with the reasons otherwise
 //                                               (--check: only report, never merge or wait)
@@ -240,7 +238,7 @@ const closesIssue = (body) => Number((String(body || '').match(/(?:closes|fixes|
 // just opened. No PR yet is an empty list; a gh failure (auth, network) throws, so it is never
 // mistaken for "no PR".
 const findPr = (number) => {
-  const prs = ghJson(['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,url,headRefName,headRefOid,body,createdAt']);
+  const prs = ghJson(['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,url,headRefName,headRefOid,body,createdAt,isDraft']);
   return prForIssue(prs || [], number);
 };
 
@@ -248,7 +246,7 @@ const pr = (issueArg) => {
   const number = resolveIssue(issueArg);
   if (!number) die('Usage: pipeline.js pr <issue>');
   const found = findPr(number);
-  return found ? { number: found.number, url: found.url, branch: found.headRefName, headSha: found.headRefOid } : null;
+  return found ? { number: found.number, url: found.url, branch: found.headRefName, headSha: found.headRefOid, draft: Boolean(found.isDraft) } : null;
 };
 
 // Role output can sit in an issue comment, the PR body, a PR comment or a PR review body.
@@ -287,17 +285,21 @@ const REVIEW_VERDICT = { '✅': 'APPROVE', '❌': 'CHANGES REQUESTED' };
 
 const reviewVerdict = (body = '') => REVIEW_VERDICT[headingIcon(body, 'Review')] || null;
 
-// A rework post: whose findings it answers and its counts, or null for any other post. A rework
-// of test findings is from before the plugin dropped the per-story test; it still reads as one.
+// A rework post: whose findings it answers and its counts, or null for any other post. Its heading
+// carries the counts (## Rework · 2 fixed · 1 not fixed · `sha`); an older post had them as fields, and
+// one of test findings is from before the plugin dropped the per-story test, so it still reads as one.
 const reworkOf = (body = '') => {
+  const heading = body.match(/^##\s+Rework\s+·\s+(\d+)\s+fixed\s+·\s+(\d+)\s+not fixed\b/m);
+  if (heading) return { role: 'review', fixed: Number(heading[1]), notFixed: Number(heading[2]) };
   if (!/^##\s+Rework\s*$/m.test(body)) return null;
   const value = (name) => (body.match(new RegExp(`^\\*\\*${name}:\\*\\*\\s+(.+?)\\s*$`, 'm')) || [])[1] || null;
   const role = value('Findings of');
   return { role: /^(test|review)$/.test(role || '') ? role : null, fixed: Number(value('Fixed')) || 0, notFixed: Number(value('Not fixed')) || 0 };
 };
 
-// The commit a role post names in its **Commit:** field, or null.
-const commitOf = (body = '') => (body.match(/\*\*Commit:\*\*\s+`([0-9a-f]{7,40})`/) || [])[1] || null;
+// The commit a role post names: last on its heading line (## 🔨 Build · ... · `sha`), or in an older
+// post's **Commit:** field. Null without one.
+const commitOf = (body = '') => (body.match(/^##\s.*·\s+`([0-9a-f]{7,40})`\s*$/m) || body.match(/\*\*Commit:\*\*\s+`([0-9a-f]{7,40})`/) || [])[1] || null;
 
 // Files that are not under any of the path prefixes.
 const outsidePaths = (files, prefixes) => files.filter((file) => !prefixes.some((prefix) => {
@@ -390,39 +392,6 @@ const formatBoard = ({ columns, warnings }) => {
   return blocks.join('\n\n');
 };
 
-// ---------- issue pointers ----------
-
-// The one-line pointer a role leaves on the issue, from the role output it posted: the
-// generated PR body or rework comment, or the review. Throws on output the
-// generators didn't write, so a pointer never guesses.
-const formatPointer = (role, entry) => {
-  const body = entry.body || '';
-  if (role === 'build') {
-    const rework = reworkOf(body);
-    if (rework && !rework.role) throw new Error('The rework output has no "Findings of: review"; post the rework.md that generate-build.js wrote');
-    if (rework) return `🔨 Reworked ${rework.role} findings: ${entry.url}`;
-    const commits = Number((body.match(/^\*\*Commits:\*\*\s+(\d+)/m) || [])[1]);
-    const unit = body.match(/^\*\*Unit tests:\*\*\s+(\d+)\/(\d+)/m);
-    if (!commits || !unit) throw new Error('The build output has no commit or unit test counts; write the PR body with generate-build.js');
-    return `🔨 Built: ${entry.url} (${commits} ${commits === 1 ? 'commit' : 'commits'}, unit tests ${unit[1]}/${unit[2]})`;
-  }
-  if (role === 'review') {
-    const verdict = reviewVerdict(body);
-    if (!verdict) throw new Error('The review output has no verdict; post the review.md that generate-review.js wrote');
-    return `${RESULT_ICONS[verdict]} Review ${verdict}: ${entry.url}`;
-  }
-  throw new Error(`No pointer for role "${role}"; use build or review`);
-};
-
-// The pointer for the role's latest output on the issue or its PR.
-const pointer = (issueArg, role) => {
-  const number = resolveIssue(issueArg);
-  if (!number || !role) die('Usage: pipeline.js pointer <issue> <build|review>');
-  const entry = comments(number, role);
-  if (!entry) die(`#${number} has no ${role} output on the issue or its PR`);
-  return formatPointer(role, entry);
-};
-
 // ---------- ship summary ----------
 
 const field = (body, name) => (body.match(new RegExp(`^\\*\\*${name}:\\*\\*\\s+(.+?)\\s*$`, 'm')) || [])[1] || null;
@@ -432,8 +401,10 @@ const resultLine = (role, body) => {
   if (role === 'build') {
     const rework = reworkOf(body);
     if (rework) return `🔨 Rework of ${rework.role} findings: ${rework.fixed} fixed, ${rework.notFixed} not fixed`;
-    const commits = Number((field(body, 'Commits') || '').match(/^\d+/));
-    const unit = (field(body, 'Unit tests') || '').match(/^(\d+\/\d+)/);
+    // The heading of a build result (## 🔨 Build · 4 commits · unit 30/30 · `sha`), or an older PR body's fields.
+    const heading = body.match(/^##\s+🔨\s+Build\s+·\s+(\d+)\s+commits?\s+·\s+unit\s+(\d+\/\d+)/m);
+    const commits = heading ? Number(heading[1]) : Number((field(body, 'Commits') || '').match(/^\d+/));
+    const unit = heading ? [null, heading[2]] : (field(body, 'Unit tests') || '').match(/^(\d+\/\d+)/);
     return `🔨 Build${commits && unit ? `: ${commits} ${commits === 1 ? 'commit' : 'commits'}, unit tests ${unit[1]}` : ''}`;
   }
   const commit = commitOf(body);
@@ -1215,10 +1186,6 @@ if (require.main === module) {
       const result = summary(args[0], sinceAt === -1 ? undefined : args[sinceAt + 1]);
       console.log(args.includes('--markdown') ? formatSummary(result) : JSON.stringify(result, null, 2));
     }
-    else if (command === 'pointer') {
-      const line = pointer(args[0], args[1]);
-      console.log(args.includes('--post') ? gh(['issue', 'comment', String(resolveIssue(args[0])), '--body', line]) : line);
-    }
     else if (command === 'merge') {
       const result = merge(args[0], { checkOnly: args.includes('--check') });
       console.log(JSON.stringify(result, null, 2));
@@ -1249,10 +1216,10 @@ if (require.main === module) {
     else if (command === 'unit-command') { const quiet = unitCommand(readConfig()); if (!quiet) die(NO_UNIT_COMMAND); console.log(quiet); }
     else if (command === 'test-kinds') console.log(JSON.stringify(testKinds(args[0])));
     else if (command === 'board') console.log(args.includes('--markdown') ? formatBoard(board()) : JSON.stringify(board(), null, 2));
-    else die('Commands: init | resolve | story | spec | check-spec | plan | comments | pr | queue | check | column | status | port | board | pointer | summary | merge | reworks | stop | resume | digest | unit-command | test-kinds | designs | new-story | new-epic | next-spec');
+    else die('Commands: init | resolve | story | spec | check-spec | plan | comments | pr | queue | check | column | status | port | board | summary | merge | reworks | stop | resume | digest | unit-command | test-kinds | designs | new-story | new-epic | next-spec');
   } catch (error) {
     die(error.stderr ? String(error.stderr) : error.message);
   }
 }
 
-module.exports = { epicStories, nextUnspecified, epicDone, epicWarnings, unitCommand, lastTestRun, shippedDesigns, withTestKinds, testKindsOf, designSpec, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, boardWarnings, formatBoard, formatPointer, runResults, formatSummary, compareComment, changesSince, signOffs, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };
+module.exports = { epicStories, nextUnspecified, epicDone, epicWarnings, unitCommand, lastTestRun, shippedDesigns, withTestKinds, testKindsOf, designSpec, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, boardWarnings, formatBoard, runResults, formatSummary, compareComment, changesSince, signOffs, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };

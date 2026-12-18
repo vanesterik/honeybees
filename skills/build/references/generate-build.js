@@ -1,23 +1,20 @@
 #!/usr/bin/env node
-// Turns the build role's build-data.json into pr-body.md, the pull request body, and its
-// rework-data.json into rework.md, the PR comment on reworked findings.
-// - the issue, the design version and its criteria come from story.json (pipeline.js story), not from the data
-// - every criterion of the design is in the table, and no other one, with its wording from the design
-// - each criterion links the commits of the plan tasks that serve it: task k of plan.md is the k-th commit since main
-// - the deviations section is left out when there are none
+// Turns the builder's build-data.json into build.md, the build result it posts on the pull request at
+// handover, and its rework-data.json into rework.md, the comment on reworked findings. The PR body is the
+// plan and stays as it is.
+// - the issue, the spec version and its criteria come from story.json (pipeline.js story), not from the data
+// - every criterion of the spec is accounted for in the data, but only those without unit tests are shown
 // - the commit count and the handed-over commit (the branch head) come from git (main..HEAD), never from the data
 // - a red unit test suite is refused: the builder doesn't hand one over
+// - deviations are shown only when there are any; the run commands are folded
 // - a rework fix names a commit that is on the branch; a finding left unfixed says why
 // - both files avoid GitHub mentions: @words in prose are wrapped in backticks
-// With --draft it turns story.json into pr-draft.md, the body the draft pull request is opened with: the design
-// version and the closing keyword, without the role marker, so nothing reads a build result before the handover.
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { planTasks } = require('../../plan/references/plan-tasks');
 
 const usage = () => {
-  console.error('Usage: node <plugin>/skills/build/references/generate-build.js artifacts/<n>-<slug>/<build-data|rework-data>.json\n       node <plugin>/skills/build/references/generate-build.js artifacts/<n>-<slug>/story.json --draft');
+  console.error('Usage: node <plugin>/skills/build/references/generate-build.js artifacts/<n>-<slug>/<build-data|rework-data>.json');
   process.exit(1);
 };
 
@@ -44,6 +41,7 @@ const sentence = (value = '') => { const text = mentions(flat(value)); return /[
 const fence = (lang, text) => ['```' + lang, String(text).replace(/```/g, "'''").replace(/\s+$/, ''), '```'];
 const nonEmpty = (value) => typeof value === 'string' && value.trim() !== '';
 const list = (value) => (Array.isArray(value) ? value : []);
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 // The branch's own commits, oldest first.
 const branchCommits = () => {
@@ -59,12 +57,21 @@ const branchCommits = () => {
   }) : [];
 };
 
+const readStory = () => {
+  const storyPath = path.join(dir, 'story.json');
+  if (!fs.existsSync(storyPath)) fail(`no story.json next to it; save it with pipeline.js story <n> > ${path.relative(process.cwd(), storyPath)}`);
+  const story = JSON.parse(fs.readFileSync(storyPath, 'utf8'));
+  if (!Number.isInteger(story.number) || !Number.isInteger(story.specVersion)) fail('story.json has no issue number or spec version; save it again with pipeline.js story <n>');
+  return story;
+};
+
 // ---------- rework comment ----------
 
 const writeRework = () => {
   if (data.rework !== 'review') fail('"rework" must be "review": only the review sends a story back to Build');
   const findings = list(data.findings);
-  if (!findings.length) fail('"findings" needs a row for every finding of the latest test or review result');
+  if (!findings.length) fail('"findings" needs a row for every blocking finding of the latest review');
+  readStory();
   const commits = branchCommits();
   // Each fixed finding with the branch commit it names; a disagreement has none.
   const rows = findings.map((finding, index) => {
@@ -75,52 +82,36 @@ const writeRework = () => {
     if (!commit) fail(`findings ${index + 1}: ${finding.commit} is not a commit on this branch (main..HEAD)`);
     return { finding, commit };
   });
-  const fixed = rows.filter((row) => row.commit);
+  const fixed = rows.filter((row) => row.commit).length;
   const cell = (value) => mentions(flat(value));
-  const storyPath = path.join(dir, 'story.json');
-  if (!fs.existsSync(storyPath)) fail(`no story.json next to it; save it with pipeline.js story <n> > ${path.relative(process.cwd(), storyPath)}`);
-  const { specVersion } = JSON.parse(fs.readFileSync(storyPath, 'utf8'));
-  if (!Number.isInteger(specVersion)) fail('story.json has no design version; save it again with pipeline.js story <n>');
 
-  const md = [];
-  md.push('<!-- role:build -->');
-  md.push('## Rework');
-  md.push('');
-  md.push(`**Spec:** v${specVersion}  `);
-  md.push(`**Findings of:** ${data.rework}  `);
-  md.push(`**Fixed:** ${fixed.length}  `);
-  md.push(`**Not fixed:** ${findings.length - fixed.length}  `);
-  md.push(`**Commit:** ${code(commits[commits.length - 1].sha)}`);
-  md.push('');
-  md.push('| Finding | Fix | Commit | Status |');
-  md.push('| --- | --- | --- | --- |');
-  for (const { finding, commit } of rows) {
-    md.push(commit
-      ? `| ${cell(finding.finding)} | ${sentence(finding.fix)} Proof: ${sentence(finding.proof)} | ${code(commit.sha)} | ✅ |`
-      : `| ${cell(finding.finding)} | ${sentence(finding.disagree)} | — | ❌ |`);
-  }
+  const md = [
+    '<!-- role:build -->',
+    `## Rework · ${fixed} fixed · ${findings.length - fixed} not fixed · ${code(commits[commits.length - 1].sha)}`,
+    '',
+    '| Finding | Fix | Commit |',
+    '| --- | --- | --- |',
+    ...rows.map(({ finding, commit }) => (commit
+      ? `| ${cell(finding.finding)} | ${sentence(finding.fix)} Proof: ${sentence(finding.proof)} | ${code(commit.sha)} |`
+      : `| ${cell(finding.finding)} | Not fixed: ${sentence(finding.disagree)} | — |`)),
+  ];
 
   const commentPath = path.join(dir, 'rework.md');
   fs.writeFileSync(commentPath, md.join('\n') + '\n');
-  console.log(JSON.stringify({ comment: commentPath, rework: data.rework, fixed: fixed.length, notFixed: findings.length - fixed.length }));
+  console.log(JSON.stringify({ comment: commentPath, rework: data.rework, fixed, notFixed: findings.length - fixed }));
 };
 
-// ---------- the pull request body ----------
+// ---------- the build result ----------
 
-const writeBody = () => {
-  const storyPath = path.join(dir, 'story.json');
-  if (!fs.existsSync(storyPath)) fail(`no story.json next to it; save it with pipeline.js story <n> > ${path.relative(process.cwd(), storyPath)}`);
-  const story = JSON.parse(fs.readFileSync(storyPath, 'utf8'));
-  if (!Number.isInteger(story.number) || !Number.isInteger(story.specVersion)) fail('story.json has no issue number or design version; save it again with pipeline.js story <n>');
-
-  const designIds = list(story.criteria).map((criterion) => criterion.id);
+const writeBuild = () => {
+  const story = readStory();
+  const specIds = list(story.criteria).map((criterion) => criterion.id);
   const criteria = list(data.criteria);
   const dataIds = criteria.map((criterion) => criterion && criterion.id);
-  if (!designIds.length) fail('the design in story.json has no criteria');
-  if (dataIds.join(',') !== designIds.join(',')) fail(`"criteria" must list every criterion of the design, in order: the design has ${designIds.join(', ')}; the data has ${dataIds.join(', ') || 'none'}`);
+  if (!specIds.length) fail('the spec in story.json has no criteria');
+  if (dataIds.join(',') !== specIds.join(',')) fail(`"criteria" must list every criterion of the spec, in order: the spec has ${specIds.join(', ')}; the data has ${dataIds.join(', ') || 'none'}`);
   const wording = Object.fromEntries(list(story.criteria).map((criterion) => [criterion.id, criterion.text]));
 
-  if (!nonEmpty(data.summary)) fail('"summary" is required');
   const run = list(data.run).filter(nonEmpty);
   if (!run.length) fail('"run" needs the commands to start or use what was built');
   const deviations = list(data.deviations).map((entry, index) => {
@@ -135,70 +126,27 @@ const writeBody = () => {
   const commits = branchCommits();
   if (!commits.length) fail('there are no commits on this branch (main..HEAD) yet');
 
-  // Task k of the plan is the k-th commit since main; commits after the last task are rework.
-  const planPath = path.join(dir, 'plan.md');
-  if (!fs.existsSync(planPath)) fail(`no plan.md next to it; the criteria table links each criterion to the commits of its plan tasks`);
-  const tasks = planTasks(fs.readFileSync(planPath, 'utf8').replace(/\r\n/g, '\n'));
-  if (!tasks.length) fail('plan.md has no "Task <n>" headings');
-  if (commits.length < tasks.length) fail(`plan.md has ${tasks.length} tasks, but the branch has ${commits.length} ${commits.length === 1 ? 'commit' : 'commits'} since main; make plan.md the tasks you built, one per commit`);
-  const commitsOf = (id) => tasks.flatMap((task, index) => (task.criteria.includes(id) ? [commits[index].full] : []));
+  // Only the exceptions: the criteria no unit test reaches, which the next /honeybees:test covers.
+  const untested = criteria.filter((criterion) => !list(criterion.unitTests).filter(nonEmpty).length);
 
-  const md = [];
-  md.push('<!-- role:build -->');
-  md.push(`**Spec:** v${story.specVersion}  `);
-  md.push(`**Commits:** ${commits.length}  `);
-  md.push(`**Unit tests:** ${unit.passed}/${unit.total} passed  `);
-  md.push(`**Commit:** ${code(commits[commits.length - 1].sha)}`);
-  md.push('');
-  md.push('## Summary');
-  md.push('');
-  md.push(mentions(data.summary.trim()));
-  md.push('');
-  md.push(`Closes #${story.number}`);
-  md.push('');
-  md.push('## Acceptance criteria');
-  md.push('');
-  md.push('| Criterion | Description | Commits | Unit tests |');
-  md.push('| --- | --- | --- | --- |');
-  for (const criterion of criteria) {
-    const tests = list(criterion.unitTests).filter(nonEmpty).length;
-    // A full SHA, bare: GitHub links it to the commit and shows it short.
-    const shas = commitsOf(criterion.id);
-    md.push(`| ${criterion.id} | ${mentions(flat(wording[criterion.id]))} | ${shas.length ? shas.join(', ') : '—'} | ${tests ? `${tests} ${tests === 1 ? 'test' : 'tests'}` : 'next /honeybees:test'} |`);
-  }
-  md.push('');
-  if (deviations.length) {
-    md.push('## Deviations from the design');
-    md.push('');
-    md.push(...deviations.map((entry) => `- **${sentence(entry.ruling)}** ${sentence(entry.reason)} If wrong: ${sentence(entry.cost)}`));
-    md.push('');
-  }
-  md.push('## How to run it');
-  md.push('');
-  md.push(...fence('bash', run.join('\n')));
-
-  const bodyPath = path.join(dir, 'pr-body.md');
-  fs.writeFileSync(bodyPath, md.join('\n') + '\n');
-  console.log(JSON.stringify({ body: bodyPath, commits: commits.length, criteria: criteria.length, unitTests: { passed: unit.passed, total: unit.total } }));
-};
-
-// ---------- the draft pull request's body ----------
-
-// The story is the data here. No marker and no counts: the build's result is the body written at handover.
-const writeDraft = () => {
-  if (!Number.isInteger(data.number) || !Number.isInteger(data.specVersion)) fail('it has no issue number or design version; save it again with pipeline.js story <n>');
   const md = [
-    `**Spec:** v${data.specVersion}`,
-    '',
-    'Build in progress, one commit per task of the plan posted below. At handover this text makes way for the criteria table, the unit test counts and any deviations from the design.',
-    '',
-    `Closes #${data.number}`,
+    '<!-- role:build -->',
+    `## 🔨 Build · ${plural(commits.length, 'commit')} · unit ${unit.passed}/${unit.total} · ${code(commits[commits.length - 1].sha)}`,
   ];
-  const bodyPath = path.join(dir, 'pr-draft.md');
-  fs.writeFileSync(bodyPath, md.join('\n') + '\n');
-  console.log(JSON.stringify({ body: bodyPath, draft: true, issue: data.number, specVersion: data.specVersion }));
+  if (untested.length) {
+    md.push('', '**Left to the next /honeybees:test** (no unit test reaches them):');
+    md.push(...untested.map((criterion) => `- ${criterion.id}: ${mentions(flat(wording[criterion.id]))}`));
+  }
+  if (deviations.length) {
+    md.push('', '**Deviations from the plan:**');
+    md.push(...deviations.map((entry) => `- **${sentence(entry.ruling)}** ${sentence(entry.reason)} If wrong: ${sentence(entry.cost)}`));
+  }
+  md.push('', '<details>', '<summary>How to run it</summary>', '', ...fence('bash', run.join('\n')), '', '</details>');
+
+  const commentPath = path.join(dir, 'build.md');
+  fs.writeFileSync(commentPath, md.join('\n') + '\n');
+  console.log(JSON.stringify({ comment: commentPath, commits: commits.length, untested: untested.map((criterion) => criterion.id), unitTests: { passed: unit.passed, total: unit.total } }));
 };
 
-if (process.argv.includes('--draft')) writeDraft();
-else if (data.rework !== undefined) writeRework();
-else writeBody();
+if (data.rework !== undefined) writeRework();
+else writeBuild();
