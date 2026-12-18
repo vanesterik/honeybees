@@ -1,13 +1,13 @@
 ---
 name: ship
-description: Runs build and review on an issue one after the other, each as its own agent in a fresh context, for as long as each one moves the issue on. Starts from the issue's current column and stops at the first role that doesn't. Run manually as /honeybees:ship <issue>.
+description: Runs build and review on an issue with an approved plan one after the other, each as its own agent in a fresh context, for as long as each one moves the issue on. Starts from the issue's current column and stops at the first role that doesn't. Run manually as /honeybees:ship <issue>.
 disable-model-invocation: true
 allowed-tools: Agent, Bash
 ---
 
 # Ship
 
-Take an issue from its approved design to a reviewed pull request, without the developer starting each role. Each role runs as its own agent with a fresh context, so no role sees another's reasoning or this conversation. This session only starts them, reads the board in between, and collects their reports. The board decides whether to go on, not a reading of the reports.
+Take an issue from its approved plan to a reviewed pull request, without the developer starting each role. Each role runs as its own agent with a fresh context, so no role sees another's reasoning or this conversation. This session only starts them, reads the board in between, and collects their reports. The board decides whether to go on, not a reading of the reports.
 
 ISSUE: $ARGUMENTS (an issue number or `#42`)
 
@@ -26,23 +26,31 @@ Then repeat until a step says stop:
 1. Read the issue's column:
 
    ```bash
-   node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" check <n> Build
+   node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" column <n>
    ```
 
-   It prints the column as JSON, and exits non-zero when the issue is in another column. That is not an error here.
+   It prints the column as JSON. It exits non-zero only for an issue that is not on the board: stop, with its message.
 
 2. Act on the column:
 
    | Column | Action |
    | --- | --- |
-   | **Build** | Start the `honeybees:builder` agent. |
-   | **Review** | Start the `honeybees:reviewer` agent. |
+   | **Plan** or **Build** | Start the builder, as below. |
+   | **Review** | Start the `honeybees:reviewer` agent with the prompt `Issue: <n>`. |
    | **Backlog** or **Spec** | Stop: the story has no approved plan yet. The next step is `/honeybees:spec <n>` or `/honeybees:plan <n>`. |
    | **Done** | Stop: there is nothing left to do. |
 
-   Start each agent with the prompt `Issue: <n>`, and wait for it to finish before you read the column again. Run one agent at a time.
+   **The builder** runs on the model the plan names, with its pattern skills. Read both:
 
-3. Stop after the reviewer, whatever its verdict, and when a role ran but the issue didn't move on to the next column (from Build to Review). Every role runs at most once per `/honeybees:ship`, so a review with blocking findings never starts a rework loop by itself.
+   ```bash
+   node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" builder <n>
+   ```
+
+   Start the `honeybees:builder` agent with the Agent tool's `model` set to its `model` (`haiku` or `sonnet`; always `sonnet` for rework), and the prompt `Issue: <n>.`, followed by its `prompt` when that isn't null (`Issue: 12. Load first: python-patterns`).
+
+   Wait for each agent to finish before you read the column again. Run one agent at a time.
+
+3. Stop after the reviewer, whatever its verdict, and when a role ran but the issue didn't move on to the next column (from Plan or Build to Review). Every role runs at most once per `/honeybees:ship`, so a review with blocking findings never starts a rework loop by itself.
 
 Don't do any of a role's work yourself, and don't run a role again when it stopped: a stop is for the developer to look at.
 

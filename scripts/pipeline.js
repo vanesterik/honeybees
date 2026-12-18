@@ -11,6 +11,7 @@
 //   pipeline.js check-spec <issue> <file>       exit 1 unless the issue body is the generated body.md
 //   pipeline.js comments <issue> <role>         latest <!-- role:<role> --> comment on the issue or its PR, as JSON
 //   pipeline.js plan <issue>                    the plan source (plan.md) from the draft PR's body, as markdown
+//   pipeline.js builder <issue>                 how to start the builder: the plan's model (sonnet for rework) and skills, as JSON
 //   pipeline.js pr <issue>                      the open PR for the issue (number, url, branch, head SHA, draft), as JSON
 //   pipeline.js queue <Column>                  issues of this repo in a board column, as JSON
 //   pipeline.js check <issue> <Column>          exit 1 unless the issue is in this column; prints its column as JSON
@@ -36,7 +37,7 @@
 //   pipeline.js unit-command                   the quiet unit test command of .claude/pipeline.json (unit.quietCommand):
 //                                               failures and totals only; exit 1 when the project has none yet
 //   pipeline.js digest --since <time> [--stopped <issue>] [--blocked] [--markdown]
-//                                               what an autopilot run merged, where it stopped and what waits in Build, as JSON
+//                                               what an autopilot run merged, where it stopped and what waits in Plan, as JSON
 //                                               (--markdown: the digest /honeybees:autopilot prints)
 //   pipeline.js designs [--all]                 the latest design and criteria of the issues closed since the last /honeybees:test run
 //                                               (its merged test/<stamp> PR), with that time, as JSON; --all: of every closed issue
@@ -390,6 +391,32 @@ const formatBoard = ({ columns, warnings }) => {
     if (merged.length) blocks.push(`Close ${merged.join(', ')} by hand, with a comment saying which pull request delivered it and how each acceptance criterion was met.`);
   }
   return blocks.join('\n\n');
+};
+
+// ---------- the builder's model and skills ----------
+
+const BUILDER_MODELS = ['haiku', 'sonnet'];
+
+// How ship and autopilot start the builder, from the plan in the PR body: the model it names (sonnet when
+// it names none) and the pattern skills to load first. Rework, on a PR the builder already marked ready,
+// always runs on sonnet: fixing review findings is diagnosis, not following a plan.
+const builderChoice = ({ body, draft }) => {
+  const header = String(body || '').split('\n').find((line) => /^\*\*Spec:\*\*/.test(line)) || '';
+  const value = (name) => (header.match(new RegExp(`\\*\\*${name}:\\*\\*\\s*([^·]+?)\\s*(?:·|$)`)) || [])[1] || null;
+  const named = value('Builder');
+  const skillsValue = value('Skills');
+  const skills = !skillsValue || /^none$/i.test(skillsValue) ? [] : skillsValue.split(',').map((name) => name.trim()).filter(Boolean);
+  const rework = draft === false;
+  const model = rework || !BUILDER_MODELS.includes(named) ? 'sonnet' : named;
+  return { model, skills, rework, prompt: skills.length ? `Load first: ${skills.join(', ')}` : null };
+};
+
+const builder = (issueArg) => {
+  const number = resolveIssue(issueArg);
+  if (!number) die('Usage: pipeline.js builder <issue>');
+  const found = findPr(number);
+  if (!found) die(`#${number} has no open PR: the story needs /honeybees:plan first`);
+  return { number, ...builderChoice({ body: found.body, draft: Boolean(found.isDraft) }) };
 };
 
 // ---------- ship summary ----------
@@ -1058,7 +1085,7 @@ const digestHeader = ({ merged, stopped, waiting, blocked }) => {
   }
   const parts = [merged.length ? `${merged.length} merged` : 'nothing merged'];
   if (stopped) parts[0] += `, stopped at #${stopped.number}`;
-  else if (!merged.length) parts[0] += ', Build is empty';
+  else if (!merged.length) parts[0] += ', Plan is empty';
   if (stopped && waiting.length) parts.push(`${waiting.length} waiting`);
   return `**Autopilot · ${parts.join(' · ')}**`;
 };
@@ -1072,7 +1099,7 @@ const formatDigest = ({ merged, stopped, waiting, blocked }) => [
       ...stopped.results.map((result) => `- ${result.line} · ${result.url}`)].join('\n'),
     `**Column:** ${stopped.column || 'not on the board'}${stopped.next ? ` → ${formatNext(stopped.next)}` : ''}`,
   ] : []),
-  ...(waiting.length ? [`**Still waiting in Build:** ${waiting.map(({ number, title }) => `#${number} ${title}`).join(', ')}`] : []),
+  ...(waiting.length ? [`**Still waiting in Plan:** ${waiting.map(({ number, title }) => `#${number} ${title}`).join(', ')}`] : []),
 ].join('\n\n');
 
 // The merged PRs of the run that close an issue, oldest first, each with its issue number.
@@ -1108,7 +1135,7 @@ const digest = (since, { stoppedArg, withBlocked } = {}) => {
     stopped = { number: stoppedNumber, title, pr, results, column, next: nextStep({ number: stoppedNumber, column, pr, latest: latestResult(entries) }) };
   }
   const waiting = boardIssues(config)
-    .filter((item) => item.status === 'Build' && item.content.number !== stoppedNumber)
+    .filter((item) => item.status === 'Plan' && item.content.number !== stoppedNumber)
     .map((item) => ({ number: item.content.number, title: item.content.title }));
   const blocked = withBlocked ? stoppedPlan(stoppedStories(config)).blocked : [];
   return { merged, stopped, waiting, blocked };
@@ -1176,6 +1203,7 @@ if (require.main === module) {
       const { planSource } = require(path.join(__dirname, '..', 'skills', 'plan', 'references', 'plan-tasks.js'));
       process.stdout.write(entry.source === 'pr-body' ? planSource(entry.body) : `${entry.body.replace(/^<!--\s*role:plan\s*-->\n/, '')}\n`);
     }
+    else if (command === 'builder') console.log(JSON.stringify(builder(args[0])));
     else if (command === 'comments') console.log(JSON.stringify(comments(args[0], args[1]), null, 2));
     else if (command === 'pr') console.log(JSON.stringify(pr(args[0]), null, 2));
     else if (command === 'queue') queue(args.join(' '));
@@ -1218,10 +1246,10 @@ if (require.main === module) {
     else if (command === 'unit-command') { const quiet = unitCommand(readConfig()); if (!quiet) die(NO_UNIT_COMMAND); console.log(quiet); }
     else if (command === 'test-kinds') console.log(JSON.stringify(testKinds(args[0])));
     else if (command === 'board') console.log(args.includes('--markdown') ? formatBoard(board()) : JSON.stringify(board(), null, 2));
-    else die('Commands: init | resolve | story | spec | check-spec | plan | comments | pr | queue | check | column | status | port | board | summary | merge | reworks | stop | resume | digest | unit-command | test-kinds | designs | new-story | new-epic | next-spec');
+    else die('Commands: init | resolve | story | spec | check-spec | plan | builder | comments | pr | queue | check | column | status | port | board | summary | merge | reworks | stop | resume | digest | unit-command | test-kinds | designs | new-story | new-epic | next-spec');
   } catch (error) {
     die(error.stderr ? String(error.stderr) : error.message);
   }
 }
 
-module.exports = { epicStories, nextUnspecified, epicDone, epicWarnings, unitCommand, lastTestRun, shippedDesigns, withTestKinds, testKindsOf, designSpec, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, boardWarnings, formatBoard, runResults, formatSummary, compareComment, changesSince, signOffs, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };
+module.exports = { builderChoice, epicStories, nextUnspecified, epicDone, epicWarnings, unitCommand, lastTestRun, shippedDesigns, withTestKinds, testKindsOf, designSpec, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, boardWarnings, formatBoard, runResults, formatSummary, compareComment, changesSince, signOffs, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };

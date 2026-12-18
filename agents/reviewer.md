@@ -77,7 +77,7 @@ Work through the change as the senior reviewer described in Superpowers' code re
 3. **Correctness and edge cases.**
 4. **Error handling.**
 5. **Security:** input validation, authorization, secrets, injection.
-6. **Naming and consistency** with the surrounding code, and with the language's idioms. Before you start, load the pattern skill for the language or framework of the change, if one is installed (such as `python-patterns`, `pytorch-patterns`, `frontend-patterns` or `react-patterns`), and load no other skill. It is generic: where it disagrees with the project's `CLAUDE.md` or the spec, those win, and a departure from it alone is a suggestion, not a blocking finding.
+6. **Naming and consistency** with the surrounding code, and with the language's idioms. Before you start, load every skill on the plan's `**Skills:**` line (the header line of the PR body), the pattern skills the change was planned and built with, and load no other skill. It is generic: where it disagrees with the project's `CLAUDE.md` or the spec, those win, and a departure from it alone is a suggestion, not a blocking finding.
 7. **Maintainability.** No early abstractions: a shared base or abstraction introduced because a second case is anticipated, rather than actually built, is a finding.
 8. **Unit test quality:** tests check behaviour, not implementation. Tests that assert an old state stays gone (`not.toHaveClass('font-bold')` after the bold was dropped) pin history instead of behaviour and are a finding; regression tests for a real bug are not.
 9. **Performance**, where it matters.

@@ -39,6 +39,9 @@ const story = {
 const plan = [
   '# Greet in Dutch',
   '',
+  '**Builder:** sonnet',
+  '**Skills:** python-patterns, pytorch-patterns',
+  '',
   '## Task 1: Add the Dutch greeting',
   'Serves AC1.',
   '',
@@ -61,6 +64,7 @@ const baseData = {
   deviations: [{ ruling: 'Lowercase flag only', reason: 'The design names no other spelling', cost: 'a user typing --Dutch gets an error' }],
   run: ['node greet.js --dutch Koen'],
   unitTests: { passed: 12, total: 12 },
+  skills: ['pytorch-patterns', 'python-patterns'],
 };
 
 // Runs the generator on a data file in a fresh artifacts directory, from inside the repository.
@@ -121,8 +125,21 @@ test('the commit count comes from git, whatever the data says, and one commit re
   assert.match(commentFor({ ...baseData, commits: 99 }, { repo: repoWith(['Only task']) }), /## 🔨 Build · 1 commit · unit/);
 });
 
-test('it needs no plan.md: the build result links no criterion to commits', () => {
-  assert.match(commentFor(baseData, { planText: null }), /^<!-- role:build -->\n## 🔨 Build/);
+test('it refuses a build without plan.md next to the data, since the plan names the skills', () => {
+  assert.match(refusal(baseData, { planText: null }), /no plan\.md next to it; save it with pipeline\.js plan <n>/);
+});
+
+test('the skills the builder loaded must be exactly the plan\'s, in any order', () => {
+  assert.match(refusal({ ...baseData, skills: ['python-patterns'] }), /"skills" says you loaded python-patterns, but the plan names python-patterns, pytorch-patterns/);
+  assert.match(refusal({ ...baseData, skills: ['python-patterns', 'pytorch-patterns', 'react-patterns'] }), /you loaded python-patterns, pytorch-patterns, react-patterns/);
+  const { skills, ...withoutSkills } = baseData;
+  assert.match(refusal(withoutSkills), /"skills" needs the pattern skills you loaded: the plan names python-patterns, pytorch-patterns/);
+});
+
+test('a plan with Skills: none takes an empty list, and the skills appear nowhere in the result', () => {
+  const comment = commentFor({ ...baseData, skills: [] }, { planText: plan.replace('python-patterns, pytorch-patterns', 'none') });
+  assert.doesNotMatch(comment, /patterns/);
+  assert.match(refusal({ ...baseData, skills: ['python-patterns'] }, { planText: plan.replace('python-patterns, pytorch-patterns', 'none') }), /the plan names none/);
 });
 
 test('an @word in a deviation is wrapped in backticks, so GitHub mentions nobody', () => {
