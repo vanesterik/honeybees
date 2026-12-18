@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Adapted from Tim Lolkema's test-user-story report generator.
-// Changes for the design -> build -> review flow:
+// Changes for the epic -> spec -> plan -> build -> review flow:
 // - acceptance criteria are first-class: every case maps to criteria, the report shows coverage
 // - overall status and counts are computed here, never trusted from the input
 // - an untested criterion or skipped case makes the run INCOMPLETE instead of PASS/FAILURE

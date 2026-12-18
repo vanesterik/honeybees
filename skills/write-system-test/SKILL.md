@@ -7,7 +7,7 @@ description: Systematically write scripted tests of the system as a whole (integ
 
 Create scripted tests of the system as a whole, following the project's conventions: **integration tests** in the project's own test framework, **E2E tests** with Playwright through the browser, or both. Unit tests are not this skill's: they belong to the builder.
 
-Based on Tim Lolkema's write-e2e-test skill, adapted for honeybees's design -> build -> review flow and its manual `/honeybees:test`. Project-specific paths now live in `CLAUDE.md` and `.claude/pipeline.json`, so this skill works across repositories.
+Based on Tim Lolkema's write-e2e-test skill, adapted for honeybees's epic -> spec -> plan -> build -> review flow and its manual `/honeybees:test`. Project-specific paths now live in `CLAUDE.md` and `.claude/pipeline.json`, so this skill works across repositories.
 
 During a test run, a honeybees plugin hook blocks edits outside the test paths.
 
@@ -30,7 +30,7 @@ If the section is missing, ask the user for these locations and suggest adding t
 
 ### 1. Define test requirements
 
-**Inside the `honeybees:tester` agent** (project mode, for `/honeybees:test`), the requirements already exist: the designs of the stories shipped since the last run (`pipeline.js designs`) and the flows and smoke set the agent chose. Keep the suite small:
+**Inside the `honeybees:tester` agent** (project mode, for `/honeybees:test`), the requirements already exist: the specs of the stories shipped since the last run (`pipeline.js specs`) and the flows and smoke set the agent chose. Keep the suite small:
 
 - one test per main flow across stories, checking each story's rule where the flow passes it
 - a smoke set: the system starts with its real command and configuration, its real data loads, each entry point answers once

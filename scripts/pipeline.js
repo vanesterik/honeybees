@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pipeline helper for the design -> build -> review flow, and the manual /honeybees:test.
+// Pipeline helper for the epic -> spec -> plan -> build -> review flow, and the manual /honeybees:test.
 // All GitHub access goes through the gh CLI (needs: gh auth refresh -s project).
 // Lives in the honeybees plugin; per-project settings are read from <project>/.claude/pipeline.json.
 // Skills call it as: node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" <command>
@@ -39,7 +39,7 @@
 //   pipeline.js digest --since <time> [--stopped <issue>] [--blocked] [--markdown]
 //                                               what an autopilot run merged, where it stopped and what waits in Plan, as JSON
 //                                               (--markdown: the digest /honeybees:autopilot prints)
-//   pipeline.js designs [--all]                 the latest design and criteria of the issues closed since the last /honeybees:test run
+//   pipeline.js specs [--all]                   the spec and criteria of the issues closed since the last /honeybees:test run
 //                                               (its merged test/<stamp> PR), with that time, as JSON; --all: of every closed issue
 //   pipeline.js new-story --title <t> --body-file <f>
 //                                               create an issue and put it in Backlog; prints its number and URL as JSON
@@ -189,7 +189,7 @@ const lastTestRun = (prs) => {
 // one (not one closed as not planned or a duplicate), with its version and acceptance criteria, by
 // issue number. /honeybees:test tests against these. With a time, only the issues closed since then, so
 // a run reads what shipped since the last one and not the whole project's history again.
-const shippedDesigns = (issues, since) => issues
+const shippedSpecs = (issues, since) => issues
   .filter((issue) => issue.state === 'CLOSED' && (!issue.stateReason || issue.stateReason === 'COMPLETED'))
   .filter((issue) => !since || !issue.closedAt || Date.parse(issue.closedAt) >= Date.parse(since))
   .map((issue) => ({ issue, spec: specOf(issue) }))
@@ -197,10 +197,10 @@ const shippedDesigns = (issues, since) => issues
   .sort((a, b) => a.issue.number - b.issue.number)
   .map(({ issue, spec }) => ({ number: issue.number, title: issue.title, version: spec.version, criteria: parseCriteria(spec.body) }));
 
-const designs = ({ all = false } = {}) => {
+const specs = ({ all = false } = {}) => {
   const since = all ? null : lastTestRun(ghJson(['pr', 'list', '--state', 'merged', '--limit', '1000', '--json', 'headRefName,createdAt,mergedAt']));
   const issues = ghJson(['issue', 'list', '--state', 'closed', '--limit', '1000', '--json', 'number,title,body,state,stateReason,closedAt,comments']) || [];
-  return { since, designs: shippedDesigns(issues, since) };
+  return { since, specs: shippedSpecs(issues, since) };
 };
 
 // Null when the posted spec is the generated body.md, otherwise the first line that differs.
@@ -1233,7 +1233,7 @@ if (require.main === module) {
       const result = digest(at('--since'), { stoppedArg: at('--stopped'), withBlocked: args.includes('--blocked') });
       console.log(args.includes('--markdown') ? formatDigest(result) : JSON.stringify(result, null, 2));
     }
-    else if (command === 'designs') console.log(JSON.stringify(designs({ all: args.includes('--all') }), null, 2));
+    else if (command === 'specs') console.log(JSON.stringify(specs({ all: args.includes('--all') }), null, 2));
     else if (command === 'new-story') {
       const at = (flag) => (args.indexOf(flag) === -1 ? undefined : args[args.indexOf(flag) + 1]);
       console.log(JSON.stringify(newStory(at('--title'), at('--body-file'))));
@@ -1246,10 +1246,10 @@ if (require.main === module) {
     else if (command === 'unit-command') { const quiet = unitCommand(readConfig()); if (!quiet) die(NO_UNIT_COMMAND); console.log(quiet); }
     else if (command === 'test-kinds') console.log(JSON.stringify(testKinds(args[0])));
     else if (command === 'board') console.log(args.includes('--markdown') ? formatBoard(board()) : JSON.stringify(board(), null, 2));
-    else die('Commands: init | resolve | story | spec | check-spec | plan | builder | comments | pr | queue | check | column | status | port | board | summary | merge | reworks | stop | resume | digest | unit-command | test-kinds | designs | new-story | new-epic | next-spec');
+    else die('Commands: init | resolve | story | spec | check-spec | plan | builder | comments | pr | queue | check | column | status | port | board | summary | merge | reworks | stop | resume | digest | unit-command | test-kinds | specs | new-story | new-epic | next-spec');
   } catch (error) {
     die(error.stderr ? String(error.stderr) : error.message);
   }
 }
 
-module.exports = { builderChoice, epicStories, nextUnspecified, epicDone, epicWarnings, unitCommand, lastTestRun, shippedDesigns, withTestKinds, testKindsOf, designSpec, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, boardWarnings, formatBoard, runResults, formatSummary, compareComment, changesSince, signOffs, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };
+module.exports = { builderChoice, epicStories, nextUnspecified, epicDone, epicWarnings, unitCommand, lastTestRun, shippedSpecs, withTestKinds, testKindsOf, designSpec, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, boardWarnings, formatBoard, runResults, formatSummary, compareComment, changesSince, signOffs, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };

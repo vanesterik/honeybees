@@ -7,7 +7,7 @@ allowed-tools: Bash, Read, Grep, Glob, Edit, Write
 
 # Init honeybees
 
-Prepare this repository for the design -> build -> review flow. The plugin holds the shared skills; this skill creates the per-project parts and fills them in from what the repository already contains.
+Prepare this repository for the epic -> spec -> plan -> build -> review flow. The plugin holds the shared skills; this skill creates the per-project parts and fills them in from what the repository already contains.
 
 ## Input
 
@@ -48,7 +48,7 @@ It creates or updates:
 node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" init <owner> <project-number>
 ```
 
-This writes the project, Status field and column IDs into `.claude/pipeline.json`. If it warns about missing or misnamed columns, tell the user exactly which ones to add or rename in the board's **Status** field (Backlog, Design, Build, Review, Done), then run this step again. A Test column left from an older version is fine: nothing uses it, and the user may delete it. If it warns that the "Item closed" workflow is off, pass on its steps: without that workflow a merged issue never reaches **Done**. GitHub's API cannot switch it on, so the user does this once on the board. Do not continue until all columns exist.
+This writes the project, Status field and column IDs into `.claude/pipeline.json`. If it warns about missing or misnamed columns, tell the user exactly which ones to add or rename in the board's **Status** field (Backlog, Spec, Plan, Build, Review, Done), then run this step again. A board from before Spec and Plan renames Design to Spec and adds Plan between Spec and Build. A Test column left from an older version is fine: nothing uses it, and the user may delete it. If it warns that the "Item closed" workflow is off, pass on its steps: without that workflow a merged issue never reaches **Done**. GitHub's API cannot switch it on, so the user does this once on the board. Do not continue until all columns exist.
 
 ### 4. Fill in the project specifics
 
