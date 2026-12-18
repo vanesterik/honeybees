@@ -1,6 +1,6 @@
 ---
 name: review
-description: Review phase of the design -> build -> review flow. Runs the reviewer agent on one issue in a fresh context. Run manually as /honeybees:review <issue>.
+description: Review phase of the epic -> spec -> plan -> build -> review flow. Runs the reviewer agent on one issue in a fresh context. Run manually as /honeybees:review <issue>.
 disable-model-invocation: true
 allowed-tools: Agent, Bash
 ---

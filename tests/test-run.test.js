@@ -1,19 +1,19 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { shippedDesigns, lastTestRun } = require('../scripts/pipeline.js');
+const { shippedSpecs, lastTestRun } = require('../scripts/pipeline.js');
 
 const design = (version, criteria) => ({
   body: `<!-- role:design v${version} -->\n## Design\n\nText.\n\n## Acceptance criteria\n${criteria.map((c, i) => `- AC${i + 1}: ${c}`).join('\n')}\n`,
   createdAt: `2026-11-0${version}T10:00:00Z`,
 });
 
-test('shippedDesigns keeps closed issues with a design, latest version and its criteria', () => {
+test('shippedSpecs keeps closed issues with a design, latest version and its criteria', () => {
   const issues = [
     { number: 5, title: 'Plan before buying', state: 'CLOSED', comments: [design(1, ['Old rule']), { body: 'Thanks', createdAt: '2026-11-03T10:00:00Z' }, design(2, ['A buy needs a plan', 'The refusal says so'])] },
     { number: 6, title: 'In flight', state: 'OPEN', comments: [design(1, ['Not shipped'])] },
     { number: 7, title: 'No design', state: 'CLOSED', comments: [{ body: 'Done by hand', createdAt: '2026-11-01T10:00:00Z' }] },
   ];
-  assert.deepEqual(shippedDesigns(issues), [{
+  assert.deepEqual(shippedSpecs(issues), [{
     number: 5,
     title: 'Plan before buying',
     version: 2,
@@ -21,27 +21,27 @@ test('shippedDesigns keeps closed issues with a design, latest version and its c
   }]);
 });
 
-test('shippedDesigns sorts by issue number', () => {
+test('shippedSpecs sorts by issue number', () => {
   const issues = [12, 3, 8].map((number) => ({ number, title: `#${number}`, state: 'CLOSED', comments: [design(1, ['Rule'])] }));
-  assert.deepEqual(shippedDesigns(issues).map((d) => d.number), [3, 8, 12]);
+  assert.deepEqual(shippedSpecs(issues).map((d) => d.number), [3, 8, 12]);
 });
 
-test('shippedDesigns leaves out issues closed as not planned', () => {
+test('shippedSpecs leaves out issues closed as not planned', () => {
   const issues = [
     { number: 3, title: 'Shipped', state: 'CLOSED', stateReason: 'COMPLETED', comments: [design(1, ['Rule'])] },
     { number: 4, title: 'Abandoned', state: 'CLOSED', stateReason: 'NOT_PLANNED', comments: [design(1, ['Rule'])] },
   ];
-  assert.deepEqual(shippedDesigns(issues).map((d) => d.number), [3]);
+  assert.deepEqual(shippedSpecs(issues).map((d) => d.number), [3]);
 });
 
-test('shippedDesigns with a time keeps only the issues closed since then', () => {
+test('shippedSpecs with a time keeps only the issues closed since then', () => {
   const issues = [
     { number: 3, title: 'Before the last run', state: 'CLOSED', closedAt: '2026-11-04T09:00:00Z', comments: [design(1, ['Rule'])] },
     { number: 4, title: 'At the start of the last run', state: 'CLOSED', closedAt: '2026-11-05T14:32:00Z', comments: [design(1, ['Rule'])] },
     { number: 5, title: 'After it', state: 'CLOSED', closedAt: '2026-11-08T09:00:00Z', comments: [design(1, ['Rule'])] },
   ];
-  assert.deepEqual(shippedDesigns(issues, '2026-11-05T14:32:00Z').map((d) => d.number), [4, 5]);
-  assert.deepEqual(shippedDesigns(issues, null).map((d) => d.number), [3, 4, 5]);
+  assert.deepEqual(shippedSpecs(issues, '2026-11-05T14:32:00Z').map((d) => d.number), [4, 5]);
+  assert.deepEqual(shippedSpecs(issues, null).map((d) => d.number), [3, 4, 5]);
 });
 
 test('lastTestRun is the start of the newest merged test run, from the stamp in its branch name', () => {
@@ -63,7 +63,7 @@ test('lastTestRun is null before the first merged test run, so the first run rea
   assert.equal(lastTestRun([{ headRefName: 'test/20261105-1432', createdAt: '2026-11-05T15:10:00Z', mergedAt: null }]), null);
 });
 
-test('shippedDesigns reads a spec from the issue body', () => {
+test('shippedSpecs reads a spec from the issue body', () => {
   const issues = [{ number: 5, title: 'E', state: 'CLOSED', stateReason: 'COMPLETED', body: '<!-- role:spec v2 -->\n## Acceptance criteria\n- AC1: It greets', comments: [] }];
-  assert.deepEqual(shippedDesigns(issues), [{ number: 5, title: 'E', version: 2, criteria: [{ id: 'AC1', text: 'It greets' }] }]);
+  assert.deepEqual(shippedSpecs(issues), [{ number: 5, title: 'E', version: 2, criteria: [{ id: 'AC1', text: 'It greets' }] }]);
 });
