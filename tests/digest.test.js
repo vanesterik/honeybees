@@ -16,7 +16,7 @@ const stopped = {
     { role: 'review', line: '❌ Review CHANGES REQUESTED on `c3d4e5f`', url: 'u2' },
   ],
   column: 'Build',
-  next: '/honeybees:ship 8',
+  next: '/honeybees:build 8',
 };
 
 test('formatDigest for a run that emptied the queue', () => {
@@ -31,7 +31,7 @@ test('formatDigest for a run that stopped', () => {
     '**Autopilot · 2 merged, stopped at #8 · 1 waiting**',
     '**Merged**\n- **#7 Generate the PR body** · PR #31 · `a1b2c3d..e4f5a6b` (4 commits)\n- **#10 Add a board overview** · PR #32 · `f7a8b9c..d0e1f2a` (1 commit)',
     '**Stopped at #8 Write the summary** · PR #33\n- 🔨 Build: 3 commits, unit tests 30/30 · u1\n- ❌ Review CHANGES REQUESTED on `c3d4e5f` · u2',
-    '**Column:** Build → `/honeybees:ship 8`',
+    '**Column:** Build → `/honeybees:build 8`',
     '**Still waiting in Plan:** #9 Generate the design',
   ].join('\n\n'));
 });

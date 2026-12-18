@@ -20,9 +20,6 @@
 //   pipeline.js port <issue>                    deterministic local port for this issue's test environment
 //   pipeline.js board [--markdown]              every board issue per column, with PR, latest result, next step and warnings, as JSON
 //                                               (--markdown: the overview /honeybees:status prints)
-//   pipeline.js summary <issue> [--since <ISO time>] [--markdown]
-//                                               the build and review results posted since the time, with the column
-//                                               and next step, as JSON (--markdown: the summary /honeybees:ship prints)
 //   pipeline.js merge <issue> [--check]         merge the PR with a rebase when approved on its head and CI is green
 //                                               (waits up to 8 minutes for running checks); exit 1 with the reasons otherwise
 //                                               (--check: only report, never merge or wait)
@@ -330,7 +327,8 @@ const nextStep = (issue) => {
   if (column === 'Backlog') return `/honeybees:spec ${number}`;
   if (column === 'Spec') return `/honeybees:plan ${number}`;
   if (column === 'Review' && latest && latest.role === 'review' && latest.status === 'APPROVE' && onHead(latest, pr)) return 'ready to merge';
-  if (['Plan', 'Build', 'Review'].includes(column)) return `/honeybees:ship ${number}`;
+  if (column === 'Plan' || column === 'Build') return `/honeybees:build ${number}`;
+  if (column === 'Review') return `/honeybees:review ${number}`;
   return null;
 };
 
@@ -397,7 +395,7 @@ const formatBoard = ({ columns, warnings }) => {
 
 const BUILDER_MODELS = ['haiku', 'sonnet'];
 
-// How ship and autopilot start the builder, from the plan in the PR body: the model it names (sonnet when
+// How /honeybees:build and autopilot start the builder, from the plan in the PR body: the model it names (sonnet when
 // it names none) and the pattern skills to load first. Rework, on a PR the builder already marked ready,
 // always runs on sonnet: fixing review findings is diagnosis, not following a plan.
 const builderChoice = ({ body, draft }) => {
@@ -419,7 +417,7 @@ const builder = (issueArg) => {
   return { number, ...builderChoice({ body: found.body, draft: Boolean(found.isDraft) }) };
 };
 
-// ---------- ship summary ----------
+// ---------- result lines ----------
 
 const field = (body, name) => (body.match(new RegExp(`^\\*\\*${name}:\\*\\*\\s+(.+?)\\s*$`, 'm')) || [])[1] || null;
 
@@ -444,77 +442,6 @@ const resultLine = (role, body) => {
   const counts = [criteria && `${criteria[0]} criteria met`, findings].filter(Boolean);
   return `${RESULT_ICONS[verdict] || '❔'} Review ${verdict || 'unknown'}${on}${counts.length ? `: ${counts.join(', ')}` : ''}`;
 };
-
-// The latest build and review output posted since the run started (an ISO time; all
-// when omitted), oldest first.
-const runResults = (entries, since) => {
-  const start = since ? Date.parse(since) : -Infinity;
-  const inRun = entries.filter((entry) => Date.parse(entry.createdAt) >= start);
-  return ['build', 'review']
-    .map((role) => [role, latestRoleComment(inRun, role)])
-    .filter(([, entry]) => entry)
-    .sort(([, a], [, b]) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
-    .map(([role, entry]) => ({ role, line: resultLine(role, entry.body || ''), url: entry.url }));
-};
-
-// The commits a role vouched for, in the order they were posted: a build handover (the PR body
-// or a rework comment), an approval.
-const signOffs = (entries) => entries
-  .map((entry) => {
-    const body = entry.body || '';
-    const commit = commitOf(body);
-    if (!commit) return null;
-    if (/<!--\s*role:build(?=\s|-->)/.test(body)) return { role: 'build', commit, createdAt: entry.createdAt };
-    if (/<!--\s*role:review(?=\s|-->)/.test(body) && reviewVerdict(body) === 'APPROVE') return { role: 'review', commit, createdAt: entry.createdAt };
-    return null;
-  })
-  .filter(Boolean)
-  .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
-  .map(({ role, commit }) => ({ role, commit }));
-
-// The PR's commits (oldest first) after the newest sign-off up to the stopping commit (the PR head
-// when there is none): what changed since a role last vouched for the code.
-const changesSince = ({ commits, signOffs: offs, stopAt }) => {
-  const at = (sha) => commits.findIndex((commit) => commit.sha.startsWith(sha) || sha.startsWith(commit.sha));
-  const stop = stopAt && at(stopAt) !== -1 ? at(stopAt) : commits.length - 1;
-  let since = null;
-  let from = -1;
-  for (const off of offs) {
-    const index = at(off.commit);
-    if (index !== -1 && index <= stop && index >= from) { since = off; from = index; }
-  }
-  return {
-    since: since && { role: since.role, commit: since.commit.slice(0, 7) },
-    commits: commits.slice(from + 1, stop + 1).map((commit) => ({ sha: commit.sha.slice(0, 7), subject: commit.subject })),
-  };
-};
-
-// The commit a review with changes requested judged in this run, or null.
-const stopCommit = (entries, since) => {
-  const start = since ? Date.parse(since) : -Infinity;
-  const review = latestRoleComment(entries.filter((entry) => Date.parse(entry.createdAt) >= start), 'review');
-  if (!review || reviewVerdict(review.body || '') === 'APPROVE') return null;
-  return commitOf(review.body || '');
-};
-
-const formatFiles = (files) => (files.length > 3 ? `${files.slice(0, 3).join(', ')} and ${files.length - 3} more` : files.join(', '));
-
-const formatChanges = ({ since, commits }) => {
-  const label = since ? `since the ${since.role} on \`${since.commit}\`` : null;
-  if (!commits.length) return `**No commits ${label || 'on the PR'}.**`;
-  return [
-    label ? `**Commits ${label}:**` : '**Commits, none signed off by a role:**',
-    ...commits.map((commit) => `- \`${commit.sha}\` ${commit.subject}${commit.files && commit.files.length ? ` · ${formatFiles(commit.files)}` : ''}`),
-  ].join('\n');
-};
-
-// The summary /honeybees:ship ends with, the same for the same results.
-const formatSummary = ({ number, title, pr, column, next, results, changes }) => [
-  `**#${number} ${title}**${pr ? ` · PR #${pr.number}` : ''}`,
-  results.length ? results.map((result) => `- ${result.line} · ${result.url}`).join('\n') : 'No role posted a result in this run.',
-  ...(changes ? [formatChanges(changes)] : []),
-  `**Column:** ${column || 'not on the board'}${next ? ` → ${formatNext(next)}` : ''}`,
-].join('\n\n');
 
 // ---------- GitHub Projects ----------
 
@@ -787,32 +714,6 @@ const boardColumns = (issues) => {
     .filter((column) => COLUMNS.includes(column.name) || column.issues.length);
 };
 
-// One issue's results since the run started, its column and next step. Read-only.
-const summary = (issueArg, since) => {
-  const config = loadConfig();
-  const number = resolveIssue(issueArg);
-  if (!number) die('Usage: pipeline.js summary <issue> [--since <ISO time>] [--markdown]');
-  if (since && Number.isNaN(Date.parse(since))) die(`--since needs an ISO time, such as 2026-11-03T10:00:00Z; got "${since}"`);
-  const { title } = ghJson(['issue', 'view', String(number), '--json', 'title']);
-  const found = findPr(number);
-  const entries = roleEntries(number, found);
-  const pr = found ? { number: found.number, url: found.url, headSha: found.headRefOid } : null;
-  const { status: column } = issueColumn(number, config);
-  const next = nextStep({ number, column, pr, latest: latestResult(entries) });
-  const result = { number, title, pr, column, next, results: runResults(entries, since) };
-  // A run that stopped short of an approval shows what landed since a role last vouched for the code.
-  if (found && next !== 'ready to merge') {
-    const commits = ghJson(['pr', 'view', String(found.number), '--json', 'commits']).commits
-      .map((commit) => ({ sha: commit.oid, subject: commit.messageHeadline }));
-    const changes = changesSince({ commits, signOffs: signOffs(entries), stopAt: stopCommit(entries, since) });
-    for (const commit of changes.commits) {
-      commit.files = (ghJson(['api', `repos/{owner}/{repo}/commits/${commit.sha}`]).files || []).map((file) => file.filename);
-    }
-    result.changes = changes;
-  }
-  return result;
-};
-
 const port = (issueArg) => {
   const number = resolveIssue(issueArg);
   if (!number) die('Usage: pipeline.js port <issue>');
@@ -1020,7 +921,7 @@ const formatStopComment = ({ number, reason, url, movedTo }) => [
   ...(url ? [url] : []),
   movedTo === 'Plan'
     ? `Moved to Plan. Revise the plan with /honeybees:plan ${number}, or move the story to Build to try it again as it is; the next /honeybees:autopilot continues from there.`
-    : `Move the story back to Build to try again, or finish it with /honeybees:ship ${number}; the next /honeybees:autopilot continues from there.`,
+    : `Move the story back to Build to try again, or finish it with /honeybees:build ${number} and /honeybees:review ${number}; the next /honeybees:autopilot continues from there.`,
 ].join('\n\n');
 
 const reworks = (issueArg, since) => {
@@ -1058,8 +959,8 @@ const resume = () => {
 
 const ROLE_MARKER = /<!--\s*role:(build|review)(?=\s|-->)/;
 
-// Every build and review result posted since the run started, oldest first: unlike
-// runResults, reworks and repeated reviews in one run each get their own line.
+// Every build and review result posted since the run started, oldest first: reworks and repeated
+// reviews in one run each get their own line.
 const allRunResults = (entries, since) => {
   const start = since ? Date.parse(since) : -Infinity;
   return entries
@@ -1211,11 +1112,6 @@ if (require.main === module) {
     else if (command === 'column') column(args[0]);
     else if (command === 'status') setStatus(args[0], args.slice(1).join(' '));
     else if (command === 'port') port(args[0]);
-    else if (command === 'summary') {
-      const sinceAt = args.indexOf('--since');
-      const result = summary(args[0], sinceAt === -1 ? undefined : args[sinceAt + 1]);
-      console.log(args.includes('--markdown') ? formatSummary(result) : JSON.stringify(result, null, 2));
-    }
     else if (command === 'merge') {
       const result = merge(args[0], { checkOnly: args.includes('--check') });
       console.log(JSON.stringify(result, null, 2));
@@ -1246,10 +1142,10 @@ if (require.main === module) {
     else if (command === 'unit-command') { const quiet = unitCommand(readConfig()); if (!quiet) die(NO_UNIT_COMMAND); console.log(quiet); }
     else if (command === 'test-kinds') console.log(JSON.stringify(testKinds(args[0])));
     else if (command === 'board') console.log(args.includes('--markdown') ? formatBoard(board()) : JSON.stringify(board(), null, 2));
-    else die('Commands: init | resolve | story | spec | check-spec | plan | builder | comments | pr | queue | check | column | status | port | board | summary | merge | reworks | stop | resume | digest | unit-command | test-kinds | specs | new-story | new-epic | next-spec');
+    else die('Commands: init | resolve | story | spec | check-spec | plan | builder | comments | pr | queue | check | column | status | port | board | merge | reworks | stop | resume | digest | unit-command | test-kinds | specs | new-story | new-epic | next-spec');
   } catch (error) {
     die(error.stderr ? String(error.stderr) : error.message);
   }
 }
 
-module.exports = { builderChoice, epicStories, nextUnspecified, epicDone, epicWarnings, unitCommand, lastTestRun, shippedSpecs, withTestKinds, testKindsOf, designSpec, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, boardWarnings, formatBoard, runResults, formatSummary, compareComment, changesSince, signOffs, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };
+module.exports = { builderChoice, epicStories, nextUnspecified, epicDone, epicWarnings, unitCommand, lastTestRun, shippedSpecs, withTestKinds, testKindsOf, designSpec, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, boardWarnings, formatBoard, compareComment, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };

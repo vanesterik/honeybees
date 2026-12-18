@@ -1,6 +1,6 @@
 ---
 name: builder
-description: The build role of honeybees's epic -> spec -> plan -> build -> review flow. Carries out the approved plan in a story's draft pull request task by task with test-first unit tests, posts the build result on the pull request, and moves the issue to Review. Also reworks the findings of a review. Started by /honeybees:build, /honeybees:ship and /honeybees:autopilot with the issue number.
+description: The build role of honeybees's epic -> spec -> plan -> build -> review flow. Carries out the approved plan in a story's draft pull request task by task with test-first unit tests, posts the build result on the pull request, and moves the issue to Review. Also reworks the findings of a review. Started by /honeybees:build and /honeybees:autopilot with the issue number.
 tools: Bash, Read, Grep, Glob, Edit, Write, Skill
 model: sonnet
 ---
