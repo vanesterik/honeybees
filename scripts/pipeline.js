@@ -43,6 +43,10 @@
 //                                               (its merged test/<stamp> PR), with that time, as JSON; --all: of every closed issue
 //   pipeline.js new-story --title <t> --body-file <f>
 //                                               create an issue and put it in Backlog; prints its number and URL as JSON
+//   pipeline.js new-epic --title <t> --body-file <f> --stories <f>
+//                                               create an epic (label epic) and one title-only story per line of the stories
+//                                               file, all in Backlog, the stories as the epic's sub-issues in that order
+//   pipeline.js next-spec                       the first open story without a spec, epic by epic in sub-issue order, as JSON
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -317,7 +321,8 @@ const onHead = (latest, pr) => Boolean(latest && latest.commit && pr && pr.headS
 
 // The command to run next for an issue, from its column and its latest result.
 const nextStep = (issue) => {
-  const { number, column, pr, latest } = issue;
+  const { number, column, pr, latest, epic } = issue;
+  if (epic) return null;
   if (column === 'Backlog') return `/honeybees:spec ${number}`;
   if (column === 'Spec') return `/honeybees:plan ${number}`;
   if (column === 'Review' && latest && latest.role === 'review' && latest.status === 'APPROVE' && onHead(latest, pr)) return 'ready to merge';
@@ -366,7 +371,7 @@ const formatBoard = ({ columns, warnings }) => {
   for (const column of open.filter((c) => c.issues.length)) {
     const lines = [`**${column.name}** (${column.issues.length})`];
     for (const issue of column.issues) {
-      const parts = [`#${issue.number} ${issue.title}`];
+      const parts = [`#${issue.number} ${issue.title}${issue.epic ? ' (epic)' : ''}`];
       if (issue.pr) parts.push(`PR #${issue.pr.number}${issue.pr.draft ? ' (draft)' : ''}`, formatResult(issue.latest));
       lines.push(`- ${parts.join(' · ')}${issue.next ? ` → ${formatNext(issue.next)}` : ''}`);
     }
@@ -593,6 +598,99 @@ const newStory = (title, bodyFile) => {
   return { number, url };
 };
 
+// ---------- epics ----------
+
+const EPIC_LABEL = 'epic';
+
+// The story titles of an epic, one per line of the file: trimmed, blank lines dropped. Refuses an
+// empty list and a title given twice, since each title becomes its own issue.
+const epicStories = (text) => {
+  const titles = String(text || '').split(/\r?\n/).map((line) => line.replace(/^\s*(?:[-*]|\d+[.)])\s+/, '').trim()).filter(Boolean);
+  if (!titles.length) throw new Error('The stories file lists no titles; write one story title per line');
+  const twice = titles.find((title, index) => titles.indexOf(title) !== index);
+  if (twice) throw new Error(`"${twice}" is listed twice; each story needs its own title`);
+  return titles;
+};
+
+const createIssue = (args) => {
+  const url = gh(['issue', 'create', ...args]).split('\n').pop().trim();
+  const number = Number((url.match(/\/issues\/(\d+)$/) || [])[1]);
+  if (!number) die(`gh issue create printed no issue URL: ${url}`);
+  return { number, url };
+};
+
+// The epic issue in Backlog, then each story as a title-only issue in Backlog, attached to the epic
+// as a sub-issue in the order given: the sub-issue order is the epic's order.
+const newEpic = (title, bodyFile, storiesFile) => {
+  if (!title || !bodyFile || !storiesFile) die('Usage: pipeline.js new-epic --title <title> --body-file <file> --stories <file>');
+  for (const file of [bodyFile, storiesFile]) if (!fs.existsSync(file)) die(`No such file: ${file}`);
+  const titles = epicStories(fs.readFileSync(storiesFile, 'utf8'));
+  gh(['label', 'create', EPIC_LABEL, '--color', '5319E7', '--description', 'An epic: orders the stories that are its sub-issues', '--force']);
+  const epic = createIssue(['--title', title, '--body-file', bodyFile, '--label', EPIC_LABEL]);
+  setStatus(epic.number, 'Backlog');
+  const stories = titles.map((storyTitle) => {
+    const story = createIssue(['--title', storyTitle, '--body', '']);
+    setStatus(story.number, 'Backlog');
+    const id = gh(['api', `repos/{owner}/{repo}/issues/${story.number}`, '--jq', '.id']);
+    gh(['api', '-X', 'POST', `repos/{owner}/{repo}/issues/${epic.number}/sub_issues`, '-F', `sub_issue_id=${id}`]);
+    return { ...story, title: storyTitle };
+  });
+  return { epic, stories };
+};
+
+// The open epics, oldest first.
+const openEpics = () => (ghJson(['issue', 'list', '--label', EPIC_LABEL, '--state', 'open', '--limit', '200', '--json', 'number,title']) || [])
+  .sort((a, b) => a.number - b.number);
+
+const subIssues = (number) => ghJson(['api', `repos/{owner}/{repo}/issues/${number}/sub_issues`, '--paginate']) || [];
+
+// The first story, epic by epic and in each epic's order, that is open and has no spec yet.
+const nextUnspecified = (epics) => {
+  for (const epic of epics) {
+    const story = epic.stories.find((s) => s.state === 'open' && !SPEC_MARKER.test(s.body || ''));
+    if (story) return { epic: epic.number, number: story.number, title: story.title };
+  }
+  return null;
+};
+
+const nextSpec = () => nextUnspecified(openEpics().map((epic) => ({ number: epic.number, stories: subIssues(epic.number) })));
+
+// An open epic whose stories are all closed is done.
+const epicDone = (epic) => Boolean(epic && epic.state === 'OPEN'
+  && (epic.labels || []).some((label) => label.name === EPIC_LABEL)
+  && epic.total > 0 && epic.completed === epic.total);
+
+const EPIC_QUERY = 'query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issue(number: $number) { '
+  + 'parent { number title state labels(first: 20) { nodes { name } } subIssuesSummary { total completed } } } } }';
+
+// The story's epic, when it has one, with how many of its stories are closed.
+const epicOf = (number) => {
+  const data = ghJson(['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-F', `number=${number}`, '-f', `query=${EPIC_QUERY}`]);
+  const parent = data.data.repository.issue.parent;
+  if (!parent) return null;
+  return { number: parent.number, title: parent.title, state: parent.state, labels: parent.labels.nodes, ...parent.subIssuesSummary };
+};
+
+// Closes the story's epic once its last story is closed; the board's Item closed workflow moves it to Done.
+const closeEpicIfDone = (number) => {
+  const epic = epicOf(number);
+  if (!epicDone(epic)) return null;
+  gh(['issue', 'close', String(epic.number), '--comment', `All ${epic.total} stories are closed; #${number} was the last.`]);
+  return epic.number;
+};
+
+const EPICS_SUMMARY_QUERY = 'query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { '
+  + 'issues(first: 100, states: OPEN, labels: ["epic"]) { nodes { number title url subIssuesSummary { total completed } } } } }';
+
+// The open epics with their counts, for the board.
+const epicsSummary = () => ghJson(['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-f', `query=${EPICS_SUMMARY_QUERY}`])
+  .data.repository.issues.nodes.map((epic) => ({ number: epic.number, title: epic.title, url: epic.url, ...epic.subIssuesSummary }));
+
+// An open epic whose stories are all closed: one merged by hand, outside autopilot.
+const epicWarnings = (epics) => epics
+  .filter((epic) => epic.total > 0 && epic.completed === epic.total)
+  .map((epic) => ({ type: 'epic-done', issue: epic.number, message: `Epic #${epic.number} ${epic.title} has all ${epic.total} stories closed, but is still open: ${epic.url}` }));
+
 // Issue items of this repo on the board.
 const boardIssues = (config) => {
   const repo = currentRepo();
@@ -605,8 +703,9 @@ const boardIssues = (config) => {
 const queue = (column) => {
   const config = loadConfig();
   if (!column) die('Usage: pipeline.js queue <Column>');
+  const epics = new Set(openEpics().map((epic) => epic.number));
   const items = boardIssues(config)
-    .filter((item) => item.status === column)
+    .filter((item) => item.status === column && !epics.has(item.content.number))
     .map((item) => ({ number: item.content.number, title: item.content.title, url: item.content.url }));
   console.log(JSON.stringify(items, null, 2));
 };
@@ -660,8 +759,11 @@ const board = () => {
   const openPrs = ghJson(['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,url,headRefName,headRefOid,body,createdAt,isDraft']) || [];
   const mergedPrs = ghJson(['pr', 'list', '--state', 'merged', '--limit', '100', '--json', 'number,url,body']) || [];
   const openIssues = ghJson(['issue', 'list', '--state', 'open', '--limit', '500', '--json', 'number,title']) || [];
+  const epics = epicsSummary();
+  const epicNumbers = new Set(epics.map((epic) => epic.number));
   const issues = items.map((item) => {
     const issue = { number: item.content.number, title: item.content.title, url: item.content.url, column: item.status || null };
+    if (epicNumbers.has(issue.number)) issue.epic = true;
     if (['Build', 'Review'].includes(issue.column)) {
       const found = prForIssue(openPrs, issue.number);
       if (found) {
@@ -672,7 +774,7 @@ const board = () => {
     issue.next = nextStep(issue);
     return issue;
   });
-  return { columns: boardColumns(issues), warnings: boardWarnings({ issues, openPrs, mergedPrs, openIssues }) };
+  return { columns: boardColumns(issues), warnings: [...boardWarnings({ issues, openPrs, mergedPrs, openIssues }), ...epicWarnings(epics)] };
 };
 
 // The issues per column in board order. A column the plugin doesn't use (such as a Test column
@@ -872,6 +974,10 @@ const merge = (issueArg, { checkOnly = false } = {}) => {
   }
   if (warnings.length) result.warning = warnings.join('; ');
   result.issueClosed = ghJson(['issue', 'view', String(number), '--json', 'state']).state === 'CLOSED';
+  // The merge stands either way: a failure to close the epic is reported, and /honeybees:status warns about it.
+  if (result.issueClosed) {
+    try { result.epicClosed = closeEpicIfDone(number); } catch (error) { result.epicClosed = null; result.epicError = String(error.stderr || error.message).trim(); }
+  }
   return result;
 };
 
@@ -1127,13 +1233,18 @@ if (require.main === module) {
       const at = (flag) => (args.indexOf(flag) === -1 ? undefined : args[args.indexOf(flag) + 1]);
       console.log(JSON.stringify(newStory(at('--title'), at('--body-file'))));
     }
+    else if (command === 'new-epic') {
+      const at = (flag) => (args.indexOf(flag) === -1 ? undefined : args[args.indexOf(flag) + 1]);
+      console.log(JSON.stringify(newEpic(at('--title'), at('--body-file'), at('--stories')), null, 2));
+    }
+    else if (command === 'next-spec') { const next = nextSpec(); if (!next) die('No open epic has a story without a spec'); console.log(JSON.stringify(next)); }
     else if (command === 'unit-command') { const quiet = unitCommand(readConfig()); if (!quiet) die(NO_UNIT_COMMAND); console.log(quiet); }
     else if (command === 'test-kinds') console.log(JSON.stringify(testKinds(args[0])));
     else if (command === 'board') console.log(args.includes('--markdown') ? formatBoard(board()) : JSON.stringify(board(), null, 2));
-    else die('Commands: init | resolve | story | spec | check-spec | comments | pr | queue | check | column | status | port | board | pointer | summary | merge | reworks | stop | resume | digest | unit-command | test-kinds | designs | new-story');
+    else die('Commands: init | resolve | story | spec | check-spec | comments | pr | queue | check | column | status | port | board | pointer | summary | merge | reworks | stop | resume | digest | unit-command | test-kinds | designs | new-story | new-epic | next-spec');
   } catch (error) {
     die(error.stderr ? String(error.stderr) : error.message);
   }
 }
 
-module.exports = { unitCommand, lastTestRun, shippedDesigns, withTestKinds, testKindsOf, designSpec, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, boardWarnings, formatBoard, formatPointer, runResults, formatSummary, compareComment, changesSince, signOffs, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };
+module.exports = { epicStories, nextUnspecified, epicDone, epicWarnings, unitCommand, lastTestRun, shippedDesigns, withTestKinds, testKindsOf, designSpec, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, boardWarnings, formatBoard, formatPointer, runResults, formatSummary, compareComment, changesSince, signOffs, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };

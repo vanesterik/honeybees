@@ -12,7 +12,7 @@ You turn a story into a spec that a planner and a builder who never spoke to the
 ## Input
 
 ARGS: $ARGUMENTS
-- The issue: a number, `#42`, or an issue URL. Empty: run `node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" queue Backlog` and ask the developer which story to take.
+- The issue: a number, `#42`, or an issue URL. Empty: `node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" next-spec` names the next story without a spec, epic by epic in each epic's order. Say which one, then take it. If no epic has one left, run `queue Backlog` and ask the developer which story to take.
 
 ## Hard rules
 
