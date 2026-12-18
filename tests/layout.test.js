@@ -65,3 +65,16 @@ test('a build result and a rework read from their heading lines', () => {
   assert.deepEqual(signOffs([{ body: buildPost, createdAt: '2026-11-05T09:00:00Z' }, { body: newRework, createdAt: '2026-11-05T10:00:00Z' }]), [{ role: 'build', commit: 'abc1234' }, { role: 'build', commit: '9f3c2a1' }]);
   assert.equal(reworksSince([{ body: newRework, createdAt: '2026-11-05T10:00:00Z' }], '2026-11-05T09:00:00Z'), 1);
 });
+
+const newReview = (icon, blocking) => `<!-- role:review -->\n## ${icon} Review · 5/6 criteria · ${blocking} blocking · 1 suggestion · unit 30/30 · \`71a3e37\`\n\n### Criteria not met`;
+
+test('a review reads its verdict, counts and commit from its heading line', () => {
+  assert.equal(reviewVerdict(newReview('❌', 1)), 'CHANGES REQUESTED');
+  assert.equal(reviewVerdict(newReview('✅', 0)), 'APPROVE');
+  assert.equal(commitOf(newReview('✅', 0)), '71a3e37');
+  assert.deepEqual(latestResult([{ body: newReview('✅', 0), createdAt: '2026-11-05T10:00:00Z', url: 'r' }]), { role: 'review', status: 'APPROVE', commit: '71a3e37', url: 'r' });
+  assert.deepEqual(signOffs([{ body: newReview('✅', 0), createdAt: '2026-11-05T10:00:00Z' }]), [{ role: 'review', commit: '71a3e37' }]);
+  assert.deepEqual(runResults([{ body: newReview('❌', 1), createdAt: '2026-11-05T10:00:00Z', url: 'r' }]).map((r) => r.line), [
+    '❌ Review CHANGES REQUESTED on `71a3e37`: 5/6 criteria met, 1 blocking, 1 suggestion',
+  ]);
+});

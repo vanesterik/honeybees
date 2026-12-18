@@ -39,32 +39,29 @@ const baseData = {
   ],
   blocking: [],
   suggestions: [{ title: 'Name the table', where: 'greet.js:3', body: 'A name like GREETINGS says what it holds.' }],
-  strengths: 'Small, well-tested change.',
-  declined: [{ behaviour: 'Greeting in French', reason: 'out of scope in the design' }],
   tests: { unit: { passed: 11, total: 11 } },
 };
 
-test('an approval is headed by the icon and the role, with Design first and Commit last', () => {
-  const review = reviewFor(baseData);
-  assert.match(review, /^<!-- role:review -->\n## ✅ Review\n\n\*\*Spec:\*\* v1  \n\*\*Criteria met:\*\* 2\/2  \n\*\*Findings:\*\* 0 blocking, 1 suggestion  \n\*\*Tests run:\*\* unit 11\/11  \n\*\*Commit:\*\* `abc1234`\n\n/);
-  assert.doesNotMatch(review, /APPROVE|#9|Greet in Dutch|feature\/9/);
+test('an approval of a story that meets every criterion is one heading line, plus its suggestions folded', () => {
+  assert.equal(reviewFor(baseData), [
+    '<!-- role:review -->',
+    '## ✅ Review · 2/2 criteria · 0 blocking · 1 suggestion · unit 11/11 · `abc1234`',
+    '',
+    '<details>',
+    '<summary>1 suggestion</summary>',
+    '',
+    '1. **Name the table** · `greet.js:3`',
+    '   A name like GREETINGS says what it holds.',
+    '',
+    '</details>',
+    '',
+  ].join('\n'));
 });
 
-test('the criteria table holds IDs, the wording from the design and a status icon', () => {
-  const review = reviewFor(baseData);
-  assert.match(review, /^\| Criterion \| Description \| Status \|$/m);
-  assert.match(review, /^\| AC1 \| Greets in Dutch, as `@koen` asked \| ✅ \|$/m);
-  assert.match(review, /^\| AC2 \| Shows the flag \| ✅ \|$/m);
-});
-
-test('the references per criterion follow the table, folded', () => {
-  const review = reviewFor(baseData);
-  assert.match(review, /\| ✅ \|\n\n<details>\n<summary>Where each criterion is met<\/summary>\n\n- \*\*AC1\*\* `greet\.js:12`, `greet\.js:20-22`\n- \*\*AC2\*\* `greet\.js:30`\n\n<\/details>\n\n### Blocking/);
-});
-
-test('the design version comes from the story, whatever the data says', () => {
-  const review = reviewFor({ ...baseData, specVersion: 7 });
-  assert.match(review, /^\*\*Spec:\*\* v1  $/m);
+test('without suggestions an approval is the heading alone: no criteria, strengths or declined behaviours', () => {
+  const review = reviewFor({ ...baseData, suggestions: [] });
+  assert.equal(review, '<!-- role:review -->\n## ✅ Review · 2/2 criteria · 0 blocking · 0 suggestions · unit 11/11 · `abc1234`\n');
+  assert.doesNotMatch(review, /AC\d|Strengths|Declined|None\./);
 });
 
 test('a review without story.json next to it is refused', () => {
@@ -73,21 +70,37 @@ test('a review without story.json next to it is refused', () => {
   assert.match(result.stderr, /no story\.json/);
 });
 
-test('a blocking finding makes the verdict CHANGES REQUESTED, whatever the input says', () => {
+test('a blocking finding makes the verdict CHANGES REQUESTED, whatever the input says, and only the unmet criterion is shown', () => {
   const { dir, result } = generate({
     ...baseData,
     verdict: 'APPROVE',
-    criteria: [baseData.criteria[0], { id: 'AC2', where: [], met: false }],
+    suggestions: [],
+    criteria: [baseData.criteria[0], { id: 'AC2', where: ['greet.js:18'], met: false }],
     blocking: [{ title: 'Dutch ignored after --shout', where: 'greet.js:18', body: 'Run `--shout --lang nl Koen`: prints HELLO.' }],
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stderr, /ignored; computed CHANGES REQUESTED/);
-  const review = fs.readFileSync(path.join(dir, 'review.md'), 'utf8');
-  assert.match(review, /^## ❌ Review$/m);
-  assert.match(review, /^\*\*Criteria met:\*\* 1\/2  $/m);
-  assert.match(review, /^\| AC2 \| Shows the flag \| ❌ \|$/m);
-  assert.match(review, /^- \*\*AC2\*\* —$/m);
-  assert.match(review, /^1\. \*\*Dutch ignored after --shout\*\* · `greet\.js:18`$/m);
+  assert.equal(fs.readFileSync(path.join(dir, 'review.md'), 'utf8'), [
+    '<!-- role:review -->',
+    '## ❌ Review · 1/2 criteria · 1 blocking · 0 suggestions · unit 11/11 · `abc1234`',
+    '',
+    '### Criteria not met',
+    '',
+    '| Criterion | Where |',
+    '| --- | --- |',
+    '| AC2: Shows the flag | `greet.js:18` |',
+    '',
+    '### Blocking',
+    '',
+    '1. **Dutch ignored after --shout** · `greet.js:18`',
+    '   Run `--shout --lang nl Koen`: prints HELLO.',
+    '',
+  ].join('\n'));
+});
+
+test('an unmet criterion with no code to cite shows a dash, and @words in its wording are wrapped in backticks', () => {
+  const review = reviewFor({ ...baseData, criteria: [{ id: 'AC1', where: [], met: false }, baseData.criteria[1]], blocking: [{ title: 'No Dutch', where: 'greet.js:1', body: 'It never greets in Dutch.' }] });
+  assert.match(review, /^\| AC1: Greets in Dutch, as `@koen` asked \| — \|$/m);
 });
 
 test('a criterion not met without a blocking finding is refused', () => {
@@ -120,26 +133,19 @@ test('a Where holding an explanation instead of a reference is refused', () => {
   assert.match(result.stderr, /file:line/);
 });
 
-test('empty sections say None and @words are wrapped in backticks', () => {
-  const review = reviewFor({ ...baseData, suggestions: [], declined: [], strengths: 'Tags like @AC1 are on every test.' });
-  assert.match(review, /### Suggestions\n\nNone\./);
-  assert.match(review, /### Declined to judge\n\nNone\./);
-  assert.match(review, /Tags like `@AC1` are on every test\./);
-});
-
 test('a full commit SHA is shortened to 7 characters', () => {
   const review = reviewFor({ ...baseData, commit: '42b713a5f761395ecb6185adeb69b1858ffca1aa' });
-  assert.match(review, /^\*\*Commit:\*\* `42b713a`$/m);
+  assert.match(review, /· `42b713a`$/m);
 });
 
-test('a review that leaves out the design\'s last criterion is refused', () => {
+test('a review that leaves out the spec\'s last criterion is refused', () => {
   const { result } = generate(baseData, { ...story, criteria: [...story.criteria, { id: 'AC3', text: 'Waves' }] });
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /design has 3 criteria and the review lists 2/);
+  assert.match(result.stderr, /spec has 3 criteria and the review lists 2/);
 });
 
 test('a story without criteria is refused', () => {
   const { result } = generate(baseData, { ...story, criteria: [] });
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /no design version or no criteria/);
+  assert.match(result.stderr, /no spec version or no criteria/);
 });
