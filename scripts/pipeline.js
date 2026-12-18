@@ -10,6 +10,7 @@
 //   pipeline.js spec [arg]                      the spec, as markdown: the issue body, or an older issue's latest design comment
 //   pipeline.js check-spec <issue> <file>       exit 1 unless the issue body is the generated body.md
 //   pipeline.js comments <issue> <role>         latest <!-- role:<role> --> comment on the issue or its PR, as JSON
+//   pipeline.js plan <issue>                    the plan source (plan.md) from the draft PR's body, as markdown
 //   pipeline.js pr <issue>                      the open PR for the issue (number, url, branch, head SHA), as JSON
 //   pipeline.js queue <Column>                  issues of this repo in a board column, as JSON
 //   pipeline.js check <issue> <Column>          exit 1 unless the issue is in this column; prints its column as JSON
@@ -1195,6 +1196,13 @@ if (require.main === module) {
     else if (command === 'story') console.log(JSON.stringify(story(args[0]), null, 2));
     else if (command === 'spec') { const { number, spec } = story(args[0]); if (!spec) die(`#${number} has no spec`); process.stdout.write(`${designSpec(spec).trimEnd()}\n`); }
     else if (command === 'check-spec') console.log(JSON.stringify(checkSpec(args[0], args[1])));
+    else if (command === 'plan') {
+      const entry = comments(args[0], 'plan');
+      if (!entry) die(`#${resolveIssue(args[0])} has no plan: its draft PR's body has no role:plan marker`);
+      // An older story's plan is a PR comment in the source format already; a PR body is rendered.
+      const { planSource } = require(path.join(__dirname, '..', 'skills', 'plan', 'references', 'plan-tasks.js'));
+      process.stdout.write(entry.source === 'pr-body' ? planSource(entry.body) : `${entry.body.replace(/^<!--\s*role:plan\s*-->\n/, '')}\n`);
+    }
     else if (command === 'comments') console.log(JSON.stringify(comments(args[0], args[1]), null, 2));
     else if (command === 'pr') console.log(JSON.stringify(pr(args[0]), null, 2));
     else if (command === 'queue') queue(args.join(' '));
@@ -1241,7 +1249,7 @@ if (require.main === module) {
     else if (command === 'unit-command') { const quiet = unitCommand(readConfig()); if (!quiet) die(NO_UNIT_COMMAND); console.log(quiet); }
     else if (command === 'test-kinds') console.log(JSON.stringify(testKinds(args[0])));
     else if (command === 'board') console.log(args.includes('--markdown') ? formatBoard(board()) : JSON.stringify(board(), null, 2));
-    else die('Commands: init | resolve | story | spec | check-spec | comments | pr | queue | check | column | status | port | board | pointer | summary | merge | reworks | stop | resume | digest | unit-command | test-kinds | designs | new-story | new-epic | next-spec');
+    else die('Commands: init | resolve | story | spec | check-spec | plan | comments | pr | queue | check | column | status | port | board | pointer | summary | merge | reworks | stop | resume | digest | unit-command | test-kinds | designs | new-story | new-epic | next-spec');
   } catch (error) {
     die(error.stderr ? String(error.stderr) : error.message);
   }

@@ -14,7 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { planTasks } = require('./plan-tasks');
+const { planTasks } = require('../../plan/references/plan-tasks');
 
 const usage = () => {
   console.error('Usage: node <plugin>/skills/build/references/generate-build.js artifacts/<n>-<slug>/<build-data|rework-data>.json\n       node <plugin>/skills/build/references/generate-build.js artifacts/<n>-<slug>/story.json --draft');
