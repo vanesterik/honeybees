@@ -1,0 +1,98 @@
+---
+name: plan
+description: Plan phase of the epic -> spec -> plan -> build -> review flow. Writes the implementation plan for a story with an approved spec, opens its branch and draft pull request with the plan as the PR body, names the builder's model and pattern skills, and moves the issue to Plan once the developer approves. Run manually as /honeybees:plan <issue>.
+disable-model-invocation: true
+allowed-tools: Bash, Read, Grep, Glob, Write, Skill
+---
+
+# Plan
+
+You write the plan a builder carries out without you: task by task, one commit per task, test first. The builder may be a smaller model, so the plan has to leave nothing to guess. The developer's approval of the posted plan is the last gate before a build.
+
+## Input
+
+ARGS: $ARGUMENTS
+- The issue: a number, `#42`, or an issue URL. Empty: `node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" queue Spec`, and take the first issue listed (the top of the column). Say which one.
+
+## Hard rules
+
+1. **No application code.** The only commit you make is the empty `Plan #<n>` commit, which lets GitHub open the pull request. The builder drops it.
+2. **The plan is the PR body**, not a file in the repository. Whatever Superpowers says about saving plans under `docs/`, the source goes in `artifacts/` (git ignores it) and the rendered body is posted on the draft PR.
+3. **Nothing moves to Plan without the developer's explicit approval of the posted version**, given in this conversation after reading it on GitHub.
+
+## Workflow
+
+### 1. Check the column
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" check <n> Spec
+```
+
+| Column | Action |
+| --- | --- |
+| **Spec** | A new plan, or a revision of a posted one waiting for approval (the draft PR exists). |
+| **Plan** | A revision of an approved plan: the developer asked for it. Rewrite it; it goes back to them for approval. |
+| **Backlog** | Stop: the story has no approved spec. The next step is `/honeybees:spec <n>`. |
+| **Build** or later | Stop: the build has started. |
+
+### 2. Read
+
+```bash
+mkdir -p artifacts/<n>-<slug>
+node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" story <n> > artifacts/<n>-<slug>/story.json
+node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" spec <n> > artifacts/<n>-<slug>/spec.md
+```
+
+Read the spec, the project's `CLAUDE.md`, and the code the change touches.
+
+**Plan on top of the stories ahead of this one.** Stories in Plan and Build are built before this one, and the `main` you read doesn't have their changes yet. Read their plans, `node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" plan <m>` for each issue that `queue Build` and `queue Plan` list above this one, and plan against what they will add, naming the files and interfaces they create.
+
+### 3. Write the plan
+
+Use `superpowers:writing-plans` on `artifacts/<n>-<slug>/spec.md`, with these changes:
+
+- Write the source to `artifacts/<n>-<slug>/plan.md`, not under `docs/`, and don't commit it.
+- Each task has a `## Task <k>: <name>` heading, a `**Files:**` list (`- Create: \`path\``, `- Modify: \`path\``, `- Test: \`path\``), the unit tests it adds, and the criteria it serves (`AC2`). Each task ends in one commit.
+- In the header, where the skill names the execution skill, write `Carried out by the honeybees builder.` Skip its execution handoff.
+- An `AC<n>` is a criterion of this spec. Write another story's with its issue (`#15 AC7`).
+- A real choice the spec leaves open is the developer's: ask in this conversation before you write it into the plan.
+
+Add two lines to the header, above the first task:
+
+- `**Builder:** haiku` or `**Builder:** sonnet`. Haiku when the plan has at most 4 tasks over at most 6 files, adds no dependency, schema or migration, and every task has its exact test cases and code. Otherwise sonnet. Rework always runs on sonnet.
+- `**Skills:** <names>`: the pattern skills in your skill list that match the languages and frameworks the plan touches (such as `python-patterns`, `pytorch-patterns`, `frontend-patterns`, `react-patterns`), comma-separated, or `none`. The builder must load each one before its first task, and the reviewer loads them too.
+
+### 4. Generate the body
+
+```bash
+node "${CLAUDE_SKILL_DIR}/references/generate-plan.js" artifacts/<n>-<slug>/plan.md
+```
+
+It writes `artifacts/<n>-<slug>/plan-body.md`: one header line (spec version, builder, skills, task count, `Closes #<n>`), a task index, and the approach and each task folded. It refuses a criterion the spec doesn't have, a missing Builder or Skills line, haiku for a plan over its size, a skill that isn't installed, and a body over GitHub's limit. Fix `plan.md`, not `plan-body.md`.
+
+### 5. Open or update the draft PR
+
+A new plan:
+
+```bash
+git checkout main && git pull --ff-only
+git checkout -b feature/<n>-<slug>
+git commit --allow-empty -m "Plan #<n>"
+git push -u origin feature/<n>-<slug>
+gh pr create --draft --title "<issue title>" --body-file artifacts/<n>-<slug>/plan-body.md
+git checkout main
+```
+
+A revision: `gh pr edit <pr> --body-file artifacts/<n>-<slug>/plan-body.md`.
+
+### 6. Approval, then the move
+
+Give the developer the PR URL and ask them to read the plan on GitHub and approve it here. For changes, revise `plan.md` and repeat steps 4 and 5. Once they approve the posted version:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" status <n> Plan
+```
+
+## Finish
+
+In three lines: the PR URL, the task count with the builder and its skills, and the column. Then the next step: `/honeybees:plan` for the next story, or, once the stories are planned, `/honeybees:ship <n>` or `/honeybees:autopilot` in a fresh session (`/clear` first).
