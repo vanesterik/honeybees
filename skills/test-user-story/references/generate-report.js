@@ -139,7 +139,7 @@ const coverage = criteria.map((criterion) => {
 const passedCases = cases.filter((testCase) => testCase.status === 'PASS').length;
 const failedCases = cases.filter((testCase) => testCase.status === 'FAIL').length;
 const skippedCases = cases.filter((testCase) => testCase.status === 'SKIPPED').length;
-// Only the design's criteria (AC<n>) count; an exploratory criterion such as X is listed but not counted.
+// Only the spec's criteria (AC<n>) count; an exploratory criterion such as X is listed but not counted.
 const acceptance = coverage.filter((criterion) => /^AC\d+$/.test(criterion.id));
 const untested = acceptance.filter((criterion) => criterion.status === 'UNTESTED');
 const coveredCriteria = acceptance.length - untested.length;

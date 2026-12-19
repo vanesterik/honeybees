@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { reviewVerdict, reworkOf, latestResult, allRunResults, reworksSince, commitOf } = require('../scripts/pipeline.js');
+const { reviewVerdict, reworkOf, latestResult, allRunResults, reworksSince, commitOf, roleComment } = require('../scripts/pipeline.js');
 
 const buildPost = '<!-- role:build -->\n## 🔨 Build · 4 commits · unit 30/30 · `abc1234`\n\n<details>\n<summary>How to run it</summary>\n</details>';
 const reworkPost = '<!-- role:build -->\n## Rework · 2 fixed · 1 not fixed · `9f3c2a1`\n\n| Finding | Fix | Commit |';
@@ -39,4 +39,18 @@ test('latestResult takes the newest review, or else the build', () => {
     { body: reviewPost('✅', 0), createdAt: '2026-11-05T10:00:00Z', url: 'r' },
   ]), { role: 'review', status: 'APPROVE', commit: '71a3e37', url: 'r' });
   assert.deepEqual(latestResult([{ body: buildPost, createdAt: '2026-11-05T09:00:00Z', url: 'b' }]), { role: 'build', status: null, commit: null, url: 'b' });
+});
+
+test('build is the latest build result and rework the latest rework, though both carry role:build', () => {
+  const entries = [
+    { body: '<!-- role:plan -->\n**Spec:** v1', createdAt: '2026-11-05T08:00:00Z', url: 'p' },
+    { body: buildPost, createdAt: '2026-11-05T09:00:00Z', url: 'b' },
+    { body: reviewPost('❌', 1), createdAt: '2026-11-05T09:30:00Z', url: 'r' },
+    { body: reworkPost, createdAt: '2026-11-05T10:00:00Z', url: 'w' },
+  ];
+  assert.equal(roleComment(entries, 'build').url, 'b');
+  assert.equal(roleComment(entries, 'rework').url, 'w');
+  assert.equal(roleComment(entries.slice(0, 2), 'rework'), null);
+  assert.equal(roleComment(entries, 'review').url, 'r');
+  assert.equal(roleComment(entries, 'plan').url, 'p');
 });

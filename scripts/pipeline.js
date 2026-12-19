@@ -9,7 +9,8 @@
 //   pipeline.js story [arg]                     issue + its spec + acceptance criteria as JSON
 //   pipeline.js spec [arg]                      the spec, as markdown: the issue body
 //   pipeline.js check-spec <issue> <file>       exit 1 unless the issue body is the generated body.md
-//   pipeline.js comments <issue> <role>         latest <!-- role:<role> --> comment on the issue or its PR, as JSON
+//   pipeline.js comments <issue> <role>         latest <!-- role:<role> --> post on the issue's PR, as JSON; build is
+//                                               the latest build result and rework the latest rework, both role:build
 //   pipeline.js plan <issue>                    the plan source (plan.md) from the draft PR's body, as markdown
 //   pipeline.js builder <issue>                 how to start the builder: the plan's model (sonnet for rework) and skills, as JSON
 //   pipeline.js pr <issue>                      the open PR for the issue (number, url, branch, head SHA, draft), as JSON
@@ -227,12 +228,20 @@ const pr = (issueArg) => {
   return found ? { number: found.number, url: found.url, branch: found.headRefName, headSha: found.headRefOid, draft: Boolean(found.isDraft) } : null;
 };
 
+// The latest post of a role among the entries. A build result and a rework both carry role:build: build
+// is the latest build result (with the deviations and the criteria left to /honeybees:test), rework the
+// latest rework.
+const roleComment = (entries, role) => {
+  if (role !== 'build' && role !== 'rework') return latestRoleComment(entries, role);
+  return latestRoleComment(entries.filter((entry) => Boolean(reworkOf(entry.body || '')) === (role === 'rework')), 'build');
+};
+
 // Role output sits in the PR body (the plan), a PR comment (build, rework) or a PR review body (review).
 // Pass the issue's PR when the caller already looked it up, to save the lookup.
 const comments = (issueArg, role, knownPr) => {
   const number = resolveIssue(issueArg);
   if (!number || !role) die('Usage: pipeline.js comments <issue> <role>');
-  return latestRoleComment(roleEntries(number, knownPr === undefined ? findPr(number) : knownPr), role);
+  return roleComment(roleEntries(number, knownPr === undefined ? findPr(number) : knownPr), role);
 };
 
 // The issue's PR's body, comments and reviews, fetched once per issue; none without a PR.
@@ -299,6 +308,8 @@ const nextStep = (issue) => {
   if (column === 'Backlog') return `/honeybees:spec ${number}`;
   if (column === 'Spec') return `/honeybees:plan ${number}`;
   if (column === 'Review' && latest && latest.role === 'review' && latest.status === 'APPROVE' && onHead(latest, pr)) return 'ready to merge';
+  // A ready PR in Plan is a story autopilot stopped after its build: its plan is revised first.
+  if (column === 'Plan' && pr && pr.draft === false) return `/honeybees:plan ${number}`;
   if (column === 'Plan' || column === 'Build') return `/honeybees:build ${number}`;
   if (column === 'Review') return `/honeybees:review ${number}`;
   return null;
@@ -877,13 +888,19 @@ const stoppedPlan = (stopped) => {
 // looked; moving it to Build is the signal to try again. A story that stopped elsewhere stays there.
 const stopColumn = (column) => (column === 'Build' ? 'Plan' : column);
 
-const formatStopComment = ({ number, reason, url, movedTo }) => [
+// How to continue, by the column the story is in now: moved to Plan from Build, or left where it stopped.
+const stopAdvice = (number, column, moved) => {
+  const next = 'the next /honeybees:autopilot continues from there.';
+  if (column === 'Plan') return `${moved ? 'Moved to Plan' : 'Still in Plan'}. Revise the plan with /honeybees:plan ${number}, or move the story to Build to try it again as it is; ${next}`;
+  if (column === 'Review') return `Still in Review. Review it again with /honeybees:review ${number}, or move it to Build to rework it; ${next}`;
+  return `Move the story to Build to try again, or finish it with /honeybees:build ${number} and /honeybees:review ${number}; ${next}`;
+};
+
+const formatStopComment = ({ number, reason, url, movedTo, column }) => [
   '<!-- autopilot:stopped -->',
   `**Autopilot stopped at #${number}:** ${reason}`,
   ...(url ? [url] : []),
-  movedTo === 'Plan'
-    ? `Moved to Plan. Revise the plan with /honeybees:plan ${number}, or move the story to Build to try it again as it is; the next /honeybees:autopilot continues from there.`
-    : `Move the story back to Build to try again, or finish it with /honeybees:build ${number} and /honeybees:review ${number}; the next /honeybees:autopilot continues from there.`,
+  stopAdvice(number, movedTo || column, Boolean(movedTo)),
 ].join('\n\n');
 
 const reworks = (issueArg, since) => {
@@ -900,7 +917,7 @@ const stop = (issueArg, reason, url) => {
   const { status: column } = issueColumn(number, loadConfig());
   const movedTo = stopColumn(column) !== column ? stopColumn(column) : null;
   if (movedTo) setStatus(number, movedTo);
-  return gh(['issue', 'comment', String(number), '--body', formatStopComment({ number, reason, url, movedTo })]);
+  return gh(['issue', 'comment', String(number), '--body', formatStopComment({ number, reason, url, movedTo, column })]);
 };
 
 // The stories earlier runs stopped at, and what this run does with them. A closed issue counts as Done.
@@ -1109,4 +1126,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { builderChoice, epicStories, nextUnspecified, epicDone, epicWarnings, unitCommand, lastTestRun, shippedSpecs, withTestKinds, testKindsOf, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, boardWarnings, formatBoard, compareComment, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };
+module.exports = { roleComment, builderChoice, epicStories, nextUnspecified, epicDone, epicWarnings, unitCommand, lastTestRun, shippedSpecs, withTestKinds, testKindsOf, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, boardWarnings, formatBoard, compareComment, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };

@@ -3,8 +3,8 @@
 // is its rendered form: one header line, a task index, and each task folded in a <details> block.
 // renderPlan turns the source into the body and planSource turns the body back into the source, so the
 // builder works from the same plan.md the planner wrote.
-// Shared by generate-plan.js (which checks and renders the plan), generate-build.js (which maps every
-// criterion to the commits of the tasks that serve it, one commit per task) and pipeline.js plan.
+// Shared by generate-plan.js (which checks and renders the plan), generate-build.js (which reads the
+// plan's **Skills:**) and pipeline.js plan.
 
 // Lines with whether each one sits inside a fenced code block (the fence lines themselves count as inside).
 const withFences = (text) => {
@@ -39,28 +39,27 @@ const taskFiles = (lines) => {
   return files;
 };
 
-// The plan source split into its preamble lines and its tasks, each with its heading text and the
-// lines below it. A task runs from its heading to the next heading at its own level or above.
+// The plan source split into its preamble lines and its sections in order: each task, and each other
+// section from the first task on (such as a self-review after the last one), with its heading text and
+// the lines below it. A section runs from its heading to the next heading at the first task's level or
+// above.
 const splitPlan = (text) => {
   const preamble = [];
-  const tasks = [];
+  const sections = [];
   let current = null;
-  let after = false;
   for (const entry of withFences(text)) {
     const match = heading(entry);
-    if (isTask(match)) {
-      current = { title: match[2], level: match[1].length, entries: [] };
-      tasks.push(current);
-    } else if (match && current && match[1].length <= current.level) {
-      current = null;
-      after = true;
+    const level = match ? match[1].length : null;
+    if (isTask(match) || (match && current && level <= sections[0].level)) {
+      current = { title: match[2], level, entries: [], task: isTask(match) };
+      sections.push(current);
     } else if (current) {
       current.entries.push(entry);
-    } else if (!after) {
+    } else {
       preamble.push(entry);
     }
   }
-  return { preamble, tasks };
+  return { preamble, sections, tasks: sections.filter((section) => section.task) };
 };
 
 // The plan's tasks in order, each with the criteria of this spec it mentions (AC2, ...) and the files it names.
@@ -94,13 +93,13 @@ const trimBlank = (lines) => {
 };
 
 const cell = (value) => String(value).replace(/\|/g, '\\|').trim();
-const folded = (summary, lines) => ['<details>', `<summary>${summary}</summary>`, '', ...lines, '', '</details>'];
+const folded = (summary, lines) => ['<details>', `<summary>${summary}</summary>`, '', ...(lines.length ? [...lines, ''] : []), '</details>'];
 
 // The PR body for a plan source: the marker, one header line, the task index, then the preamble (as
 // "Approach") and each task folded. The preamble's # title and its Builder and Skills lines are left out:
 // the PR has its own title, and the header line carries the fields.
 const renderPlan = ({ source, specVersion, number }) => {
-  const { preamble, tasks } = splitPlan(source);
+  const { preamble, sections, tasks } = splitPlan(source);
   const builder = planField(source, 'Builder');
   const skills = skillList(planField(source, 'Skills'));
   const info = planTasks(source);
@@ -114,21 +113,30 @@ const renderPlan = ({ source, specVersion, number }) => {
     ...info.map((task) => `| ${cell(task.title)} | ${task.criteria.join(', ') || '—'} | ${task.files.length ? task.files.map((f) => `\`${f}\``).join(', ') : '—'} |`),
   ];
   if (approach.length) md.push('', ...folded('Approach', approach));
-  for (const task of tasks) md.push('', ...folded(task.title, trimBlank(shift(task.entries, 3 - (task.level + 1)))));
+  for (const section of sections) md.push('', ...folded(section.title, trimBlank(shift(section.entries, 3 - (section.level + 1)))));
   return `${md.join('\n')}\n`;
 };
 
 // The plan source back from a PR body that renderPlan wrote: the Builder and Skills lines, the
-// Approach as the preamble, and each folded task under a "## Task <n>" heading.
+// Approach as the preamble, and each folded section under a "## <title>" heading.
 const planSource = (body) => {
   const text = String(body || '').replace(/\r\n/g, '\n');
   const header = text.split('\n').find((line) => /^\*\*Spec:\*\*/.test(line)) || '';
   const value = (name) => (header.match(new RegExp(`\\*\\*${name}:\\*\\*\\s*([^·]+?)\\s*(?:·|$)`)) || [])[1] || null;
   const out = [`**Builder:** ${value('Builder')}`, `**Skills:** ${value('Skills')}`];
-  for (const [, summary, content] of text.matchAll(/<details>\n<summary>(.*?)<\/summary>\n\n([\s\S]*?)\n\n<\/details>/g)) {
-    out.push('', ...(summary === 'Approach' ? [content] : [`## ${summary}`, '', content]));
+  // A section without lines folds to <summary>…</summary>, a blank line and </details>.
+  for (const [, summary, content] of text.matchAll(/<details>\n<summary>(.*?)<\/summary>\n\n(?:<\/details>|([\s\S]*?)\n\n<\/details>)/g)) {
+    if (summary === 'Approach') out.push('', content);
+    else out.push('', `## ${summary}`, ...(content === undefined ? [] : ['', content]));
   }
   return `${out.join('\n')}\n`;
 };
 
-module.exports = { withFences, heading, isTask, ownMentions, taskFiles, planTasks, planField, skillList, renderPlan, planSource };
+// The main a branch is counted from: GitHub's (origin/main), which the builder rebases onto, so a local
+// main that wasn't pulled after another story merged doesn't add that story's commits; main without a remote.
+const mainRef = () => {
+  const { spawnSync } = require('child_process');
+  return spawnSync('git', ['rev-parse', '--verify', '--quiet', 'origin/main'], { stdio: 'ignore' }).status === 0 ? 'origin/main' : 'main';
+};
+
+module.exports = { mainRef, withFences, heading, isTask, ownMentions, taskFiles, planTasks, planField, skillList, renderPlan, planSource };

@@ -27,8 +27,10 @@ ARGS: $ARGUMENTS
 ### 1. Check the column
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" check <n> Spec
+node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" column <n>
 ```
+
+It prints the column as `status`, and exits non-zero only for an issue that isn't on the board.
 
 | Column | Action |
 | --- | --- |

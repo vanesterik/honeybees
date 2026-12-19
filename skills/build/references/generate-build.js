@@ -5,7 +5,7 @@
 // - the issue, the spec version and its criteria come from story.json (pipeline.js story), not from the data
 // - every criterion of the spec is accounted for in the data, but only those without unit tests are shown
 // - the skills the builder loaded are the plan's **Skills:** (plan.md next to the data), no more and no fewer
-// - the commit count and the handed-over commit (the branch head) come from git (main..HEAD), never from the data
+// - the commit count and the handed-over commit (the branch head) come from git (origin/main..HEAD, or main..HEAD without a remote), never from the data
 // - a red unit test suite is refused: the builder doesn't hand one over
 // - deviations are shown only when there are any; the run commands are folded
 // - a rework fix names a commit that is on the branch; a finding left unfixed says why
@@ -13,7 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { planField, skillList } = require('../../plan/references/plan-tasks');
+const { mainRef, planField, skillList } = require('../../plan/references/plan-tasks');
 
 const usage = () => {
   console.error('Usage: node <plugin>/skills/build/references/generate-build.js artifacts/<n>-<slug>/<build-data|rework-data>.json');
@@ -48,10 +48,11 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 // The branch's own commits, oldest first.
 const branchCommits = () => {
   let log;
+  const range = `${mainRef()}..HEAD`;
   try {
-    log = execFileSync('git', ['log', '--reverse', '--format=%h %H %s', 'main..HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    log = execFileSync('git', ['log', '--reverse', '--format=%h %H %s', range], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   } catch (error) {
-    fail(`git log main..HEAD failed: ${String(error.stderr || error.message).trim()}`);
+    fail(`git log ${range} failed: ${String(error.stderr || error.message).trim()}`);
   }
   return log ? log.split('\n').map((line) => {
     const [sha, full, ...subject] = line.split(' ');
@@ -81,7 +82,7 @@ const writeRework = () => {
     if (nonEmpty(finding.disagree)) return { finding, commit: null };
     if (!nonEmpty(finding.fix) || !nonEmpty(finding.commit) || !nonEmpty(finding.proof)) fail(`findings ${index + 1} needs "fix", "commit" and "proof", or "disagree" with the reason it is left unfixed`);
     const commit = commits.find((c) => c.full.startsWith(finding.commit.trim()));
-    if (!commit) fail(`findings ${index + 1}: ${finding.commit} is not a commit on this branch (main..HEAD)`);
+    if (!commit) fail(`findings ${index + 1}: ${finding.commit} is not a commit on this branch`);
     return { finding, commit };
   });
   const fixed = rows.filter((row) => row.commit).length;
@@ -134,7 +135,7 @@ const writeBuild = () => {
   if (loaded.join(',') !== planned.join(',')) fail(`"skills" says you loaded ${loaded.join(', ') || 'none'}, but the plan names ${planned.join(', ') || 'none'}; load every skill the plan names, and list exactly those`);
 
   const commits = branchCommits();
-  if (!commits.length) fail('there are no commits on this branch (main..HEAD) yet');
+  if (!commits.length) fail('there are no commits on this branch yet');
 
   // Only the exceptions: the criteria no unit test reaches, which the next /honeybees:test covers.
   const untested = criteria.filter((criterion) => !list(criterion.unitTests).filter(nonEmpty).length);

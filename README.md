@@ -105,7 +105,7 @@ The repository is its own marketplace.
 
    - **Rework.** Blocking findings go back to the builder up to `autopilot.maxReworks` times (in `.claude/pipeline.json`, default 2).
    - **The first stuck story ends the run**, because stories planned together usually depend on each other. The story gets the `autopilot:stopped` label and a comment saying why; one that stopped in Build moves to **Plan**, since a plan that didn't hold up is the likely cause.
-   - **Coming back.** Revise the plan with `/honeybees:plan`, or move the story to **Build** to try it again as it is, then run `/honeybees:autopilot` again: it goes first. While a stopped story is still in Plan or Review, autopilot starts nothing and says so.
+   - **Coming back.** Revise the plan with `/honeybees:plan`: once you approve it, the stopped build's commits are dropped, the PR is a draft again and the label comes off, so the story is an ordinary one in **Plan** and is built from scratch where it sits in the column. Or move it to **Build** to rework it as it is: the next `/honeybees:autopilot` takes it first. While a stopped story is still in Plan with its label, or in Review, autopilot starts nothing and says so.
    - **The digest.** The run ends with one summary written by a script: each merged story with its PR and the commit range it landed on `main`, the story it stopped at with every role result of the run, and what still waits in **Plan**.
    - **Where a person must merge**, protect `main` on GitHub. Autopilot then stops at the refused merge instead of going around it.
 

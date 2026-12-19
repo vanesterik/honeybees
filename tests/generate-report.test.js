@@ -141,7 +141,7 @@ test('without exploratory cases the criteria line has only the count', () => {
   assert.match(summaryFor(baseData), /^\*\*Criteria tested:\*\* 1\/1  $/m);
 });
 
-test('the heading is the outcome icon and the role, with Design first and Commit last', () => {
+test('the heading is the outcome icon and the role, with Spec first and Commit last', () => {
   const summary = summaryFor(baseData);
   assert.match(summary, /^<!-- role:test -->\n## ✅ Test\n\n\*\*Spec:\*\* v2  \n\*\*Cases:\*\* 1\/1 passed  \n\*\*Criteria tested:\*\* 1\/1  \n\*\*Environment:\*\* local checkout  \n\*\*Commit:\*\* `dc1ad16`\n\n/);
   assert.doesNotMatch(summary, /PASS|Greeting CLI|feature\/4/);
@@ -160,12 +160,12 @@ test('the criteria and cases tables share the tests table structure', () => {
   assert.match(summary, /^\| Case \| Description \| Criteria \| Status \|$/m);
 });
 
-test('without an issue, as when run on its own, the Design field is left out', () => {
+test('without an issue, as when run on its own, the Spec field is left out', () => {
   const { specVersion, issue, ...standalone } = baseData;
   assert.match(summaryFor(standalone), /^## ✅ Test\n\n\*\*Cases:\*\*/m);
 });
 
-test('the design version comes from story.json next to the report data when the data leaves it out', () => {
+test('the spec version comes from story.json next to the report data when the data leaves it out', () => {
   const { specVersion, ...data } = baseData;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-report-'));
   fs.writeFileSync(path.join(dir, 'story.json'), JSON.stringify({ number: 4, specVersion: 3 }));

@@ -49,11 +49,12 @@ gh pr diff <pr>
 Read, in this order:
 
 1. The spec (`story`): Context, Design, Acceptance criteria, and Out of scope and Risks when it has them.
-2. The plan, which is the PR body, and the builder's latest build result, a PR comment: its deviations from the plan and the criteria it left to `/honeybees:test`. Read them with the issue number, not the PR's:
+2. The plan, which is the PR body; the builder's build result, a PR comment with its deviations from the plan and the criteria it left to `/honeybees:test`; and, on a second review, its latest rework, a PR comment with what it fixed of the last review and what not, and why. Read them with the issue number, not the PR's (`comments <n> rework` is `null` before any rework):
 
    ```bash
    node "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline.js" plan <n>
    node "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline.js" comments <n> build
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline.js" comments <n> rework
    ```
 
    The spec is the requirement; a plan or a build that strays from the spec is a finding.

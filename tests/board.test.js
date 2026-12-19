@@ -177,3 +177,8 @@ test('columnReport does not ask for a Test column, and does not mind one', () =>
 test('columnReport names Spec and Plan as missing on a board from before them', () => {
   assert.deepEqual(columnReport(COLUMNS, ['Backlog', 'Design', 'Build', 'Review', 'Done']), { missing: ['Spec', 'Plan'], misnamed: [] });
 });
+
+test('nextStep revises the plan of a story in Plan whose PR is ready: autopilot stopped it after its build', () => {
+  assert.equal(nextStep({ number: 6, column: 'Plan', pr: { draft: false } }), '/honeybees:plan 6');
+  assert.equal(nextStep({ number: 6, column: 'Plan', pr: { draft: true } }), '/honeybees:build 6');
+});

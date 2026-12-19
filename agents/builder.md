@@ -41,6 +41,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline.js" pr <n>
 | **Plan** | draft | A new build. Move the issue: `pipeline.js status <n> Build`. Go to step 2. |
 | **Build** | draft | A build that was interrupted. Go to step 2. |
 | **Build** | ready | Rework: the review sent it back. Go to step 6. |
+| **Plan** | ready | Stop. Autopilot stopped this story after its build: the plan is revised with `/honeybees:plan <n>`, or the developer moves it to **Build** to rework it as it is. |
 | anything else, or no PR | | Stop. Without a draft PR the story has no plan yet (`/honeybees:plan`); in **Review** it is the reviewer's turn. |
 
 If `artifacts/.test-active` exists, a `/honeybees:test` run is in progress, or one ended without cleaning up, and the test guard blocks your edits. Stop and tell the developer; if no test run is going on, they remove it with `rm artifacts/.test-active`. Don't remove it yourself.
