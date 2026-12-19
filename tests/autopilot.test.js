@@ -48,7 +48,7 @@ test('formatStopComment says why the run stopped and how to continue', () => {
     '<!-- autopilot:stopped -->',
     '**Autopilot stopped at #8:** failed test after 2 reworks',
     'https://x/c1',
-    'Move the story back to Build to try again, or finish it with /honeybees:build 8 and /honeybees:review 8; the next /honeybees:autopilot continues from there.',
+    'Move the story to Build to try again, or finish it with /honeybees:build 8 and /honeybees:review 8; the next /honeybees:autopilot continues from there.',
   ].join('\n\n'));
   assert.ok(!formatStopComment({ number: 8, reason: 'r' }).includes('undefined'));
 });
@@ -92,4 +92,10 @@ test('autopilot reads the column with column, not with a check that exits 1 on e
   assert.match(text, /^\s*pipeline\.js column <n>$/m);
   assert.doesNotMatch(text, /pipeline\.js check <n>/);
   assert.doesNotMatch(text, /That is not an error here/);
+});
+
+test('formatStopComment says where a story that did not move stands', () => {
+  const advice = (column) => formatStopComment({ number: 8, reason: 'r', column }).split('\n\n').pop();
+  assert.equal(advice('Plan'), 'Still in Plan. Revise the plan with /honeybees:plan 8, or move the story to Build to try it again as it is; the next /honeybees:autopilot continues from there.');
+  assert.equal(advice('Review'), 'Still in Review. Review it again with /honeybees:review 8, or move it to Build to rework it; the next /honeybees:autopilot continues from there.');
 });

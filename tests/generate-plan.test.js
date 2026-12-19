@@ -122,6 +122,15 @@ test('planSource turns the body back into a source that renders the same body an
   assert.deepEqual(planTasks(source), planTasks(plan));
 });
 
+test('a task without lines and a section after the last task survive the round trip', () => {
+  const source = '**Builder:** sonnet\n**Skills:** none\n\n## Task 1: a\n\n## Task 2: b\n\nbody b\n\n### Step\n\nx\n\n## Self-review\n\nAll covered.\n';
+  const body = renderPlan({ source, specVersion: 1, number: 3 });
+  assert.match(body, /<summary>Task 1: a<\/summary>\n\n<\/details>/);
+  assert.match(body, /<summary>Self-review<\/summary>\n\nAll covered\.\n\n<\/details>/);
+  assert.equal(planSource(body), source);
+  assert.deepEqual(planTasks(planSource(body)).map((task) => task.title), ['Task 1: a', 'Task 2: b']);
+});
+
 test('planTasks reads each task\'s criteria and files, and ignores headings in code blocks', () => {
   assert.deepEqual(planTasks(plan), [
     { title: 'Task 1: Add the Dutch word (AC1)', criteria: ['AC1'], files: ['greet.js', 'test/greet.test.js'] },
@@ -200,6 +209,25 @@ test('at handover it refuses a plan whose tasks no longer match the commits, suc
   const { result } = generate({ args: ['--handover'], cwd: repoWithCommits(3) });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /plan\.md has 2 tasks, but the branch has 3 commits since main/);
+});
+
+test('at handover it counts from origin/main, so a local main behind GitHub adds no other story\'s commits', () => {
+  const repo = repoWithCommits(2);
+  const git = (...args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
+  // Another story merged on GitHub: origin/main moved on, the local main was never pulled, and the
+  // branch was rebased onto origin/main.
+  const remote = fs.mkdtempSync(path.join(os.tmpdir(), 'honeybees-plan-remote-'));
+  spawnSync('git', ['init', '-q', '--bare', remote]);
+  git('remote', 'add', 'origin', remote);
+  git('switch', '-q', '-c', 'other', 'main');
+  for (const subject of ['other 1', 'other 2']) git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', subject);
+  git('push', '-q', 'origin', 'other:main');
+  git('fetch', '-q', 'origin');
+  git('switch', '-q', 'feature/9-dutch');
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'rebase', '-q', 'origin/main');
+  const { result } = generate({ args: ['--handover'], cwd: repo });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).commits, 2);
 });
 
 test('another story\'s criterion, written with its issue, is not checked against this spec', () => {

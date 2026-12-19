@@ -10,7 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { ownMentions, planTasks, planField, skillList, renderPlan } = require('./plan-tasks');
+const { mainRef, ownMentions, planTasks, planField, skillList, renderPlan } = require('./plan-tasks');
 
 const LIMIT = 65000;
 const BUILDERS = ['haiku', 'sonnet'];
@@ -72,8 +72,9 @@ if (body.length > LIMIT) fail(`the body is ${body.length} characters, over GitHu
 
 let commits;
 if (atHandover) {
-  commits = Number(execFileSync('git', ['rev-list', '--count', 'main..HEAD'], { encoding: 'utf8' }).trim());
-  if (commits !== tasks.length) fail(`plan.md has ${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}, but the branch has ${commits} ${commits === 1 ? 'commit' : 'commits'} since main; make plan.md the tasks you built, one per commit, and update the PR body with it`);
+  const base = mainRef();
+  commits = Number(execFileSync('git', ['rev-list', '--count', `${base}..HEAD`], { encoding: 'utf8' }).trim());
+  if (commits !== tasks.length) fail(`plan.md has ${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}, but the branch has ${commits} ${commits === 1 ? 'commit' : 'commits'} since ${base}; make plan.md the tasks you built, one per commit, and update the PR body with it`);
 }
 
 const bodyPath = path.join(dir, 'plan-body.md');

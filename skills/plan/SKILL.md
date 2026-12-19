@@ -25,13 +25,17 @@ ARGS: $ARGUMENTS
 ### 1. Check the column
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" check <n> Spec
+node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" column <n>
+node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" pr <n>
 ```
+
+The first prints the column as `status`; the second the draft PR, or `null` before one exists.
 
 | Column | Action |
 | --- | --- |
 | **Spec** | A new plan, or a revision of a posted one waiting for approval (the draft PR exists). |
-| **Plan** | A revision of an approved plan: the developer asked for it. Rewrite it; it goes back to them for approval. |
+| **Plan**, PR a draft | A revision of an approved plan: the developer asked for it. Rewrite it; it goes back to them for approval. |
+| **Plan**, PR ready | A story autopilot stopped after its build (label `autopilot:stopped`). Rewrite the plan; on approval the build starts over (step 6). |
 | **Backlog** | Stop: the story has no approved spec. The next step is `/honeybees:spec <n>`. |
 | **Build** or later | Stop: the build has started. |
 
@@ -87,11 +91,30 @@ A revision: `gh pr edit <pr> --body-file artifacts/<n>-<slug>/plan-body.md`.
 
 ### 6. Approval, then the move
 
-Give the developer the PR URL and ask them to read the plan on GitHub and approve it here. For changes, revise `plan.md` and repeat steps 4 and 5. Once they approve the posted version:
+Give the developer the PR URL and ask them to read the plan on GitHub and approve it here. For changes, revise `plan.md` and repeat steps 4 and 5.
+
+**A stopped story** (Plan, PR ready) has commits from the build that didn't hold up. Before asking for approval, say how many (`git log --oneline origin/main..origin/feature/<n>-<slug>`, without the `Plan #<n>` commit) and that approving the revised plan drops them, so the builder starts over from the plan. Once they approve, reset the branch to the `Plan #<n>` commit, make the PR a draft again, and take the label off:
+
+```bash
+git fetch origin
+git checkout feature/<n>-<slug> && git reset --hard origin/feature/<n>-<slug>
+tip=$(git rev-parse HEAD)
+git reset --hard "$(git log --format=%H --grep='^Plan #<n>$' origin/main..HEAD)"
+git push --force-with-lease
+git checkout main
+gh pr ready <pr> --undo
+gh issue edit <n> --remove-label autopilot:stopped
+```
+
+Tell them the old tip, `$tip`: `git branch <name> $tip` brings the dropped commits back until garbage collection.
+
+Then, for every plan the developer approved:
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" status <n> Plan
 ```
+
+The story is now an ordinary one in Plan: `/honeybees:build <n>`, or autopilot where it sits in the column.
 
 ## Finish
 

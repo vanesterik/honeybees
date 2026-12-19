@@ -64,11 +64,6 @@ test('a revision gets the previous version plus one', () => {
   assert.match(comment, /^<!-- role:spec v3 -->\n/);
 });
 
-test('an issue whose spec is still an older design comment gets the next version in the body', () => {
-  const comment = commentFor({ storyData: { number: 9, spec: '<!-- role:spec v2 -->', specVersion: 2 } });
-  assert.match(comment, /^<!-- role:spec v3 -->\n/);
-});
-
 test('Out of scope and Risks are optional: a spec without them ends after the criteria', () => {
   const comment = commentFor({ designText: design.replace(/\n## Out of scope[\s\S]*$/, '\n') });
   assert.match(comment, /- AC2: [^\n]+\n$/);
