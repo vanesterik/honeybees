@@ -6,7 +6,7 @@ const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 
 const script = path.join(__dirname, '..', 'scripts', 'release.js');
-const { releaseCommit } = require(script);
+const { notes, releaseCommit } = require(script);
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const run = (cwd, ...args) => spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8' });
@@ -127,4 +127,63 @@ test("release:tag doesn't suggest pushing a local tag that is on another commit"
   assert.doesNotMatch(result.stderr, /git push/);
   assert.match(result.stderr, /git tag -d v1\.2\.3/);
   assert.equal(git(origin, 'tag'), '');
+});
+
+const CHANGELOG = `# Changelog
+
+All notable changes.
+
+## [0.22.1](https://github.com/vanesterik/honeybees/compare/v0.22.0...v0.22.1) (2026-12-21)
+
+### Features
+
+* try a release
+
+## [0.22.0] - 2026-12-19
+
+### Removed
+
+- A command.
+
+## [0.21.0] - 2026-12-18
+
+## [0.20.0] - 2026-12-17
+
+- Older.
+`;
+
+test('the notes are one version\'s section, in the generated and the hand-written format', () => {
+  assert.equal(notes(CHANGELOG, '0.22.1'), '### Features\n\n* try a release');
+  assert.equal(notes(CHANGELOG, '0.22.0'), '### Removed\n\n- A command.');
+});
+
+test('a version without a section, or with an empty one, has no notes', () => {
+  assert.equal(notes(CHANGELOG, '9.9.9'), null);
+  assert.equal(notes(CHANGELOG, '0.21.0'), null);
+  assert.equal(notes(CHANGELOG, '0.2.0'), null);
+  assert.equal(notes(CHANGELOG, '0.22'), null);
+});
+
+test('release.js notes prints the section, and fails naming a version without one', (t) => {
+  const { clone } = project(t, '0.22.0');
+  fs.writeFileSync(path.join(clone, 'CHANGELOG.md'), CHANGELOG);
+
+  const found = run(clone, 'notes', 'v0.22.0');
+  assert.equal(found.status, 0, found.stderr);
+  assert.equal(found.stdout, '### Removed\n\n- A command.\n');
+
+  const missing = run(clone, 'notes', 'v9.9.9');
+  assert.equal(missing.status, 1);
+  assert.equal(missing.stdout, '');
+  assert.match(missing.stderr, /9\.9\.9/);
+});
+
+test('release.js check compares the tag with plugin.json', (t) => {
+  const { clone } = project(t, '1.2.3');
+  assert.equal(run(clone, 'check', 'v1.2.3').status, 0);
+
+  const other = run(clone, 'check', 'v1.2.4');
+  assert.equal(other.status, 1);
+  assert.match(other.stderr, /v1\.2\.4/);
+  assert.match(other.stderr, /1\.2\.3/);
 });
