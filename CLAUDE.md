@@ -11,6 +11,8 @@ npm run release       # on a release branch: bump plugin.json, add to CHANGELOG.
 npm run release:tag   # after the release is merged: tag its commit on origin/main and push the tag
 ```
 
+npm only runs the dev tools here. Honeybees is not an npm package and nothing is published to npm: users install it through Claude Code, from this repository, and a release is a tag with a GitHub Release page.
+
 `package-lock.json` is ignored on purpose. Claude Code runs an npm install for a plugin that has a `package.json` and a lockfile, so a committed one would download the dev tools to every user's machine. `package.json` pins their exact versions instead.
 
 ## Commits
