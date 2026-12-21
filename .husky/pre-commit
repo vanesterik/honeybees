@@ -1,0 +1,3 @@
+# Tests run git in temporary folders; without this they would inherit this repository's index.
+unset $(git rev-parse --local-env-vars)
+npm test
