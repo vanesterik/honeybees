@@ -8,10 +8,10 @@
     "release:tag": "node scripts/release.js tag"
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.3.0",
-    "@commitlint/config-conventional": "^21.3.0",
-    "commit-and-tag-version": "^13.6.1",
-    "husky": "^9.1.7"
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "commit-and-tag-version": "13.6.1",
+    "husky": "9.1.7"
   },
   "repository": {
     "type": "git",
