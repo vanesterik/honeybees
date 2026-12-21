@@ -99,3 +99,10 @@ test('formatStopComment says where a story that did not move stands', () => {
   assert.equal(advice('Plan'), 'Still in Plan. Revise the plan with /honeybees:plan 8, or move the story to Build to try it again as it is; the next /honeybees:autopilot continues from there.');
   assert.equal(advice('Review'), 'Still in Review. Review it again with /honeybees:review 8, or move it to Build to rework it; the next /honeybees:autopilot continues from there.');
 });
+
+test('the plan skill treats a story as stopped by its label, whatever state its PR is in, and takes the label off', () => {
+  const skill = require('fs').readFileSync(require('path').join(__dirname, '..', 'skills', 'plan', 'SKILL.md'), 'utf8');
+  assert.match(skill, /gh issue view <n> --json labels/);
+  assert.match(skill, /^\| \*\*Spec\*\* or \*\*Plan\*\*, with the label `autopilot:stopped` \|/m);
+  assert.match(skill, /gh issue edit <n> --remove-label autopilot:stopped/);
+});

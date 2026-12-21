@@ -27,15 +27,17 @@ ARGS: $ARGUMENTS
 ```bash
 node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" column <n>
 node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" pr <n>
+gh issue view <n> --json labels
 ```
 
-The first prints the column as `status`; the second the draft PR, or `null` before one exists.
+The first prints the column as `status`; the second the PR and whether it is a draft, or `null` before one exists; the third the labels. Take the first row that fits:
 
 | Column | Action |
 | --- | --- |
+| **Spec** or **Plan**, with the label `autopilot:stopped` | A story autopilot stopped, whether its PR is a draft (the builder stopped partway) or ready. Rewrite the plan; on approval the build starts over (step 6). |
 | **Spec** | A new plan, or a revision of a posted one waiting for approval (the draft PR exists). |
 | **Plan**, PR a draft | A revision of an approved plan: the developer asked for it. Rewrite it; it goes back to them for approval. |
-| **Plan**, PR ready | A story autopilot stopped after its build (label `autopilot:stopped`). Rewrite the plan; on approval the build starts over (step 6). |
+| **Plan**, PR ready | A stopped story whose label was taken off by hand. The same as with the label. |
 | **Backlog** | Stop: the story has no approved spec. The next step is `/honeybees:spec <n>`. |
 | **Build** or later | Stop: the build has started. |
 
@@ -93,7 +95,7 @@ A revision: `gh pr edit <pr> --body-file artifacts/<n>-<slug>/plan-body.md`.
 
 Give the developer the PR URL and ask them to read the plan on GitHub and approve it here. For changes, revise `plan.md` and repeat steps 4 and 5.
 
-**A stopped story** (Plan, PR ready) has commits from the build that didn't hold up. Before asking for approval, say how many (`git log --oneline origin/main..origin/feature/<n>-<slug>`) and that approving the revised plan drops them, so the builder starts over from the plan. Once they approve, reset the branch to where it left `main`, with a new `chore: plan #<n>` commit (the builder dropped the first one), make the PR a draft again, and take the label off:
+**A stopped story** (the label `autopilot:stopped`, or Plan with a ready PR) can have commits from the build that didn't hold up. Before asking for approval, count them (`git log --oneline origin/main..origin/feature/<n>-<slug>`, leaving out `chore: plan #<n>`). If there are any, say how many, and that approving the revised plan drops them, so the builder starts over from the plan. Once they approve, reset the branch to where it left `main`, with a new `chore: plan #<n>` commit, make the PR a draft again (`gh` says so and goes on if it already is one), and take the label off, without which the next autopilot run starts nothing:
 
 ```bash
 git fetch origin
