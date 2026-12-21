@@ -16,7 +16,7 @@ ARGS: $ARGUMENTS
 
 ## Hard rules
 
-1. **No application code.** The only commit you make is the empty `Plan #<n>` commit, which lets GitHub open the pull request. The builder drops it.
+1. **No application code.** The only commit you make is the empty `chore: plan #<n>` commit, which lets GitHub open the pull request. The builder drops it.
 2. **The plan is the PR body**, not a file in the repository. Whatever Superpowers says about saving plans under `docs/`, the source goes in `artifacts/` (git ignores it) and the rendered body is posted on the draft PR.
 3. **Nothing moves to Plan without the developer's explicit approval of the posted version**, given in this conversation after reading it on GitHub.
 
@@ -81,7 +81,7 @@ A new plan:
 ```bash
 git checkout main && git pull --ff-only
 git checkout -b feature/<n>-<slug>
-git commit --allow-empty -m "Plan #<n>"
+git commit --allow-empty -m "chore: plan #<n>"
 git push -u origin feature/<n>-<slug>
 gh pr create --draft --title "<issue title>" --body-file artifacts/<n>-<slug>/plan-body.md
 git checkout main
@@ -93,13 +93,13 @@ A revision: `gh pr edit <pr> --body-file artifacts/<n>-<slug>/plan-body.md`.
 
 Give the developer the PR URL and ask them to read the plan on GitHub and approve it here. For changes, revise `plan.md` and repeat steps 4 and 5.
 
-**A stopped story** (Plan, PR ready) has commits from the build that didn't hold up. Before asking for approval, say how many (`git log --oneline origin/main..origin/feature/<n>-<slug>`, without the `Plan #<n>` commit) and that approving the revised plan drops them, so the builder starts over from the plan. Once they approve, reset the branch to the `Plan #<n>` commit, make the PR a draft again, and take the label off:
+**A stopped story** (Plan, PR ready) has commits from the build that didn't hold up. Before asking for approval, say how many (`git log --oneline origin/main..origin/feature/<n>-<slug>`, without the `chore: plan #<n>` commit) and that approving the revised plan drops them, so the builder starts over from the plan. Once they approve, reset the branch to the `chore: plan #<n>` commit, make the PR a draft again, and take the label off:
 
 ```bash
 git fetch origin
 git checkout feature/<n>-<slug> && git reset --hard origin/feature/<n>-<slug>
 tip=$(git rev-parse HEAD)
-git reset --hard "$(git log --format=%H --grep='^Plan #<n>$' origin/main..HEAD)"
+git reset --hard "$(git log -E --format=%H --grep='^(chore: plan|Plan) #<n>$' origin/main..HEAD)"
 git push --force-with-lease
 git checkout main
 gh pr ready <pr> --undo
