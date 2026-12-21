@@ -303,13 +303,13 @@ const onHead = (latest, pr) => Boolean(latest && latest.commit && pr && pr.headS
 
 // The command to run next for an issue, from its column and its latest result.
 const nextStep = (issue) => {
-  const { number, column, pr, latest, epic } = issue;
+  const { number, column, pr, latest, epic, stopped } = issue;
   if (epic) return null;
   if (column === 'Backlog') return `/honeybees:spec ${number}`;
   if (column === 'Spec') return `/honeybees:plan ${number}`;
   if (column === 'Review' && latest && latest.role === 'review' && latest.status === 'APPROVE' && onHead(latest, pr)) return 'ready to merge';
-  // A ready PR in Plan is a story autopilot stopped after its build: its plan is revised first.
-  if (column === 'Plan' && pr && pr.draft === false) return `/honeybees:plan ${number}`;
+  // Autopilot stopped this story, by its label, or by a PR the builder already marked ready: its plan is revised first.
+  if (column === 'Plan' && (stopped || (pr && pr.draft === false))) return `/honeybees:plan ${number}`;
   if (column === 'Plan' || column === 'Build') return `/honeybees:build ${number}`;
   if (column === 'Review') return `/honeybees:review ${number}`;
   return null;
@@ -659,12 +659,14 @@ const board = () => {
   const items = boardIssues(config);
   const openPrs = ghJson(['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,url,headRefName,headRefOid,body,createdAt,isDraft']) || [];
   const mergedPrs = ghJson(['pr', 'list', '--state', 'merged', '--limit', '100', '--json', 'number,url,body']) || [];
-  const openIssues = ghJson(['issue', 'list', '--state', 'open', '--limit', '500', '--json', 'number,title']) || [];
+  const openIssues = ghJson(['issue', 'list', '--state', 'open', '--limit', '500', '--json', 'number,title,labels']) || [];
+  const stopped = stoppedNumbers(openIssues);
   const epics = epicsSummary();
   const epicNumbers = new Set(epics.map((epic) => epic.number));
   const issues = items.map((item) => {
     const issue = { number: item.content.number, title: item.content.title, url: item.content.url, column: item.status || null };
     if (epicNumbers.has(issue.number)) issue.epic = true;
+    if (stopped.has(issue.number)) issue.stopped = true;
     if (['Build', 'Review'].includes(issue.column)) {
       const found = prForIssue(openPrs, issue.number);
       if (found) {
@@ -860,6 +862,11 @@ const merge = (issueArg, { checkOnly = false } = {}) => {
 
 const STOPPED_LABEL = 'autopilot:stopped';
 
+// The numbers of the issues that carry the label.
+const stoppedNumbers = (issues) => new Set(issues
+  .filter((issue) => (issue.labels || []).some((label) => label.name === STOPPED_LABEL))
+  .map((issue) => issue.number));
+
 // The builder's rework comments posted since the run started: this run's reworks only.
 const reworksSince = (entries, since) => {
   const start = Date.parse(since);
@@ -1012,7 +1019,7 @@ const digest = (since, { stoppedArg, withBlocked } = {}) => {
     const pr = found ? { number: found.number, url: found.url, headSha: found.headRefOid } : null;
     const { status: column } = issueColumn(stoppedNumber, config);
     const results = allRunResults(entries, since);
-    stopped = { number: stoppedNumber, title, pr, results, column, next: nextStep({ number: stoppedNumber, column, pr, latest: latestResult(entries) }) };
+    stopped = { number: stoppedNumber, title, pr, results, column, next: nextStep({ number: stoppedNumber, column, stopped: true, pr, latest: latestResult(entries) }) };
   }
   const waiting = boardIssues(config)
     .filter((item) => item.status === 'Plan' && item.content.number !== stoppedNumber)
@@ -1126,4 +1133,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { roleComment, builderChoice, epicStories, nextUnspecified, epicDone, epicWarnings, unitCommand, lastTestRun, shippedSpecs, withTestKinds, testKindsOf, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, boardWarnings, formatBoard, compareComment, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };
+module.exports = { roleComment, builderChoice, epicStories, nextUnspecified, epicDone, epicWarnings, unitCommand, lastTestRun, shippedSpecs, withTestKinds, testKindsOf, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, stoppedNumbers, boardWarnings, formatBoard, compareComment, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };

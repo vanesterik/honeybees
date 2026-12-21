@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { closesIssue, latestResult, nextStep, boardWarnings, boardColumns, columnReport, COLUMNS } = require('../scripts/pipeline.js');
+const { closesIssue, latestResult, nextStep, stoppedNumbers, boardWarnings, boardColumns, columnReport, COLUMNS } = require('../scripts/pipeline.js');
 
 const ICON = { PASS: '✅', FAILURE: '❌', INCOMPLETE: '⚠️', APPROVE: '✅', 'CHANGES REQUESTED': '❌' };
 const reviewSummary = (verdict, commit) => `<!-- role:review -->\n## ${ICON[verdict]} Review · 6/6 criteria · 0 blocking · 0 suggestions · unit 9/9 · \`${commit}\``;
@@ -181,4 +181,18 @@ test('columnReport names Spec and Plan as missing on a board from before them', 
 test('nextStep revises the plan of a story in Plan whose PR is ready: autopilot stopped it after its build', () => {
   assert.equal(nextStep({ number: 6, column: 'Plan', pr: { draft: false } }), '/honeybees:plan 6');
   assert.equal(nextStep({ number: 6, column: 'Plan', pr: { draft: true } }), '/honeybees:build 6');
+});
+
+test('nextStep revises the plan of a stopped story in Plan, also when its PR is still a draft or not loaded', () => {
+  assert.equal(nextStep({ number: 6, column: 'Plan', stopped: true, pr: { draft: true } }), '/honeybees:plan 6');
+  assert.equal(nextStep({ number: 6, column: 'Plan', stopped: true }), '/honeybees:plan 6');
+});
+
+test('nextStep of a stopped story moved back to Build is to build it', () => {
+  assert.equal(nextStep({ number: 6, column: 'Build', stopped: true, pr: { draft: true } }), '/honeybees:build 6');
+});
+
+test('stoppedNumbers picks the issues with the autopilot:stopped label', () => {
+  const issues = [{ number: 6, labels: [{ name: 'bug' }, { name: 'autopilot:stopped' }] }, { number: 7, labels: [{ name: 'epic' }] }, { number: 8 }];
+  assert.deepEqual([...stoppedNumbers(issues)], [6]);
 });
