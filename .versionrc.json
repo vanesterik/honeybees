@@ -1,0 +1,22 @@
+{
+  "packageFiles": [
+    {
+      "filename": ".claude-plugin/plugin.json",
+      "type": "json"
+    }
+  ],
+  "bumpFiles": [
+    {
+      "filename": ".claude-plugin/plugin.json",
+      "type": "json"
+    }
+  ],
+  "commitUrlFormat": "https://github.com/vanesterik/honeybees/commit/{{hash}}",
+  "compareUrlFormat": "https://github.com/vanesterik/honeybees/compare/{{previousTag}}...{{currentTag}}",
+  "issueUrlFormat": "https://github.com/vanesterik/honeybees/issues/{{id}}",
+  "releaseCommitMessageFormat": "chore(release): v{{currentTag}}",
+  "skip": {
+    "tag": true
+  },
+  "header": "# Changelog\n\nAll notable changes to Honeybees. The version is the one in `.claude-plugin/plugin.json`. Until 1.0, a minor version may break what came before it.\n\nVersions after 0.22.0 are generated from the commits. 0.22.0 was written by hand, and the versions before it were reconstructed from the git history. Versions the history doesn't mark (0.4.0 to 0.8.0, 0.10.0) are folded into the next one it does.\n"
+}

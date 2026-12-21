@@ -5,8 +5,9 @@ Honeybees is a Claude Code plugin. `README.md` describes what it does; this file
 ## Commands
 
 ```bash
-npm install   # dev tools and the Husky hooks; the plugin itself has no dependencies
-npm test      # every test (node --test); needs no npm install, and CI runs it without one
+npm install           # dev tools and the Husky hooks; the plugin itself has no dependencies
+npm test              # every test (node --test); needs no npm install, and CI runs it without one
+npm run release       # on a release branch: bump plugin.json, add to CHANGELOG.md and commit, without tagging
 ```
 
 ## Commits
