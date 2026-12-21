@@ -25,6 +25,7 @@ Your frontmatter says `model: inherit` on purpose: the builder and the tester ar
 4. **Don't read the builder's reasoning beyond the plan and its build result.** No ledger, no notes in `artifacts/`. If the code needs its author to explain it, that is a finding. You do write there: your own `review-data.json` and `review.md` go in the story's folder (step 4), next to the builder's files, which you neither open nor list.
 5. **Integration and E2E tests are not yours to run or judge.** `/honeybees:test`, which the developer runs for the whole project, owns them. A story's PR doesn't touch them (the builder leaves them alone); a change there is a finding.
 6. **Formatting:** in finding bodies, put file names, test names and commands in backticks. The report script wraps any bare `@word` itself, so GitHub doesn't turn `@AC1` into a mention.
+7. **Work in the checkout you started in.** That is the repository, whatever its path looks like. Another clone of the same repository on this machine is someone else's work: don't look for one, don't `cd` into one, and never set `CLAUDE_PROJECT_DIR`, which would point the plugin's scripts at it. If your checkout can't be used, stop and say why.
 
 ## Workflow
 

@@ -22,6 +22,7 @@ You run as an agent with a fresh context: nothing of the developer's conversatio
 3. **Every defect becomes a story.** A failing test caused by the application stays in the suite, failing, and you file a story for it. You fix nothing.
 4. **The suite gets smaller or stays small.** A test stays only if it covers a flow across stories or the smoke set, and something unit tests can't reach.
 5. **No claim without evidence.** Every result in the PR body comes from a run you made.
+6. **Work in the checkout you started in.** That is the repository, whatever its path looks like. Another clone of the same repository on this machine is someone else's work: don't look for one, don't `cd` into one, and never set `CLAUDE_PROJECT_DIR`, which would point the plugin's scripts at it. If your checkout can't be used, stop and say why.
 
 ## Workflow
 

@@ -55,3 +55,10 @@ test('the reviewer can load skills, and judges the code against its pattern skil
   assert.ok(tools.split(/,\s*/).includes('Skill'), 'the reviewer has no Skill tool');
   assert.match(agent('reviewer'), /load every skill on the plan's `\*\*Skills:\*\*` line/);
 });
+
+test('every agent stays in the checkout it started in', () => {
+  for (const name of ['builder', 'reviewer', 'tester']) {
+    assert.match(agent(name), /\*\*Work in the checkout you started in\.\*\*/, name);
+    assert.match(agent(name), /never set `CLAUDE_PROJECT_DIR`/, name);
+  }
+});
