@@ -23,7 +23,7 @@ The developer's approvals of the spec and of the plan are the human gates. A sto
 ### Conventions
 
 - **Epics** carry the `epic` label; their stories are their sub-issues, in the order they are specified and built.
-- **Branch:** `feature/<issue>-<slug>` (e.g. `feature/42-guest-checkout`), opened by `/honeybees:plan` with an empty `Plan #<issue>` commit that the builder drops.
+- **Branch:** `feature/<issue>-<slug>` (e.g. `feature/42-guest-checkout`), opened by `/honeybees:plan` with an empty `chore: plan #<issue>` commit that the builder drops.
 - **The spec is the issue body, the plan the PR body; neither is a file in the repository.** This overrides any convention that commits specs or plans as files (such as `docs/specs/` and `docs/plans/`), and the file-saving steps of planning skills.
 - **Markers:** the spec starts with `<!-- role:spec v1 -->` (a revision replaces the body with the next version), the plan with `<!-- role:plan -->`. The build result, a rework and the review are PR comments starting with `<!-- role:build -->` or `<!-- role:review -->`, each a single heading line with its counts, then only what needs attention.
 - **The plan's header line** names the builder's model (`haiku` for a small plan, otherwise `sonnet`; rework always `sonnet`) and the pattern skills the builder and the reviewer load.

@@ -60,7 +60,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/pipeline.js" plan <n> > artifacts/<n>-<slug>
 
 Stop if `story` has no `spec` or no criteria. Read the spec and the plan once, whole.
 
-Bring the branch onto the latest main: `git rebase origin/main`. The branch starts with an empty `Plan #<n>` commit that only let GitHub open the PR; it stays until your first task is committed (step 4).
+Bring the branch onto the latest main: `git rebase origin/main`. The branch starts with an empty `chore: plan #<n>` commit that only let GitHub open the PR; it stays until your first task is committed (step 4).
 
 **Check the plan against the code as it is.** It was written before the stories ahead of this one were built, so names and files may have moved. Where it differs in a detail, the smallest change that keeps to the spec is a ruling. Where it can't work at all (a task builds on something that isn't there and the spec doesn't say what should be), stop: the plan needs `/honeybees:plan` again.
 
@@ -81,10 +81,10 @@ Task by task, in the plan's order.
 - **Rulings, not stalls.** Write every decision the plan doesn't make in the ledger as `Ruling: <what you decided> — <why> — <what it costs if wrong>`. Don't pause between tasks. Only a decision the spec leaves open, or a plan so broken that every way forward is a guess, stops you.
 - **A task is done when**, with output you read in this run: every unit test it names exists, failed before its code and passes now; the whole unit suite passed after its last change; every deviation has its ruling.
 - **No claim without the run that proves it**, in the ledger, a commit message, the build result or your report.
-- **Commits:** one commit per task, as the plan says. After the **first** task's commit, drop the `Plan #<n>` commit and push:
+- **Commits:** one commit per task, as the plan says. After the **first** task's commit, drop the `chore: plan #<n>` commit and push:
 
   ```bash
-  placeholder=$(git log --format=%H --grep='^Plan #<n>$' origin/main..HEAD)
+  placeholder=$(git log -E --format=%H --grep='^(chore: plan|Plan) #<n>$' origin/main..HEAD)
   [ -n "$placeholder" ] && git rebase --onto "$placeholder^" "$placeholder"
   git push --force-with-lease
   ```
@@ -113,7 +113,7 @@ When every task is done:
    node "${CLAUDE_PLUGIN_ROOT}/skills/plan/references/generate-plan.js" artifacts/<n>-<slug>/plan.md --handover
    ```
 
-   It refuses when the tasks and the commits since main differ (an undropped `Plan #<n>` commit counts too). If you split, merged or added a task, make `plan.md` the tasks you built, note why in the ledger, run it again, and update the PR body: `gh pr edit <pr> --body-file artifacts/<n>-<slug>/plan-body.md`.
+   It refuses when the tasks and the commits since main differ (an undropped `chore: plan #<n>` commit counts too). If you split, merged or added a task, make `plan.md` the tasks you built, note why in the ledger, run it again, and update the PR body: `gh pr edit <pr> --body-file artifacts/<n>-<slug>/plan-body.md`.
 3. Write `artifacts/<n>-<slug>/build-data.json`:
 
    ```json
