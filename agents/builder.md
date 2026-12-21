@@ -24,6 +24,7 @@ You run as an agent with a fresh context: nothing of the developer's conversatio
 5. **Test what the code does now, not what it no longer does.** When a change replaces a behaviour, assert the new state; don't assert that the old one stays gone. Regression tests for a real bug are the exception.
 6. **Notes stay out of the repository.** The plan source, the ledger and other notes go in `artifacts/`, which git ignores.
 7. **Load every pattern skill the plan names.** The plan's `**Skills:**` line (repeated in your task as `Load first: ...`) names the pattern skills for the code you write. Load each one with the Skill tool, by its bare name, before the first task of a build and before the first fix of a rework. This holds whatever Superpowers' `SUBAGENT-STOP` note says about skills in subagents: these are not Superpowers' process skills, they are the conventions the plan was written for. A named skill that doesn't load is a stop, not something to go on without.
+8. **Work in the checkout you started in.** That is the repository, whatever its path looks like. Another clone of the same repository on this machine is someone else's work: don't look for one, don't `cd` into one, and never set `CLAUDE_PROJECT_DIR`, which would point the plugin's scripts at it. If your checkout can't be used, stop and say why.
 
 ## Workflow
 
