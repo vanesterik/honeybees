@@ -22,3 +22,24 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org): the 
 Husky runs `npm test` before each commit and commitlint on its message. A commit made on github.com skips both, so write its message in this form by hand; the changelog leaves out a message it can't read.
 
 This convention is for this repository only. The plugin doesn't impose it on projects that use it.
+
+## Releasing
+
+Release only when Koen asks. Nothing is pushed to `main` directly: the release commit goes through a pull request, and only the tag is pushed.
+
+1. On an up-to-date `main`, preview the version and its changelog section: `npx commit-and-tag-version --dry-run`. Below 1.0.0, a breaking change makes a minor release and everything else, `feat:` included, a patch.
+2. `git switch -c release/<version>`, then `npm run release`. When Claude makes the commit, it adds its attribution by overriding the message, with the `Co-Authored-By` line after a blank line:
+
+   ```bash
+   npm run release -- --releaseCommitMessageFormat "chore(release): v{{currentTag}}
+
+   Co-Authored-By: ..."
+   ```
+
+3. Open a pull request titled `chore(release): v<version>`. Merge it with a rebase, which keeps the subject that the next step looks for.
+4. `npm run release:tag` tags the merged commit and pushes the tag.
+5. `.github/workflows/release.yml` checks the tag against `plugin.json`, runs the tests and creates the GitHub Release from the changelog section. Follow it with `gh run watch`.
+
+If the workflow fails before it creates the release, re-run it when the cause was temporary. Otherwise delete the tag (`git push origin :refs/tags/v<version>` and `git tag -d v<version>`), fix the cause in a new pull request, and make the next release: `release:tag` tags the release commit itself, so a fix that lands after it isn't in that version.
+
+A release with only `docs:`, `test:`, `ci:` and similar commits has an empty changelog section, and the workflow refuses it: there is nothing in it for users.

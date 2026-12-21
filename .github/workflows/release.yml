@@ -1,0 +1,34 @@
+name: release
+
+# Creates the GitHub Release for a version tag, which `npm run release:tag`
+# pushes once the release commit is on main (see Releasing in CLAUDE.md).
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the tag against plugin.json
+        run: node scripts/release.js check "$GITHUB_REF_NAME"
+      - run: npm test
+      - name: Read the notes from CHANGELOG.md
+        run: node scripts/release.js notes "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+      - name: Create the release
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
