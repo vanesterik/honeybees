@@ -4,6 +4,13 @@ All notable changes to Honeybees. The version is the one in `.claude-plugin/plug
 
 Versions after 0.22.0 are generated from the commits. 0.22.0 was written by hand, and the versions before it were reconstructed from the git history. Versions the history doesn't mark (0.4.0 to 0.8.0, 0.10.0) are folded into the next one it does.
 
+## [0.22.1](https://github.com/vanesterik/honeybees/compare/v0.22.0...v0.22.1) (2026-12-21)
+
+### Bug Fixes
+
+* drop a stopped build's commits when its plan is revised ([410b063](https://github.com/vanesterik/honeybees/commit/410b0635ebc3b1576df1bcb84baa9b4d3fe603a3))
+* make the plan commit a conventional commit ([380dbc5](https://github.com/vanesterik/honeybees/commit/380dbc58a3028c59d23e953d06d5887170cbbe01))
+
 ## [0.22.0] - 2026-12-21
 
 ### Removed
