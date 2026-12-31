@@ -27,7 +27,7 @@ test('formatDigest for a run that emptied the queue', () => {
 });
 
 test('formatDigest for a run that stopped', () => {
-  assert.equal(formatDigest({ merged, stopped, waiting: [{ number: 9, title: 'Generate the design' }], blocked: [] }), [
+  assert.equal(formatDigest({ merged, stopped, waiting: [{ number: 9, title: 'Generate the design', column: 'Plan' }], blocked: [] }), [
     '**Autopilot · 2 merged, stopped at #8 · 1 waiting**',
     '**Merged**\n- **#7 Generate the PR body** · PR #31 · `a1b2c3d..e4f5a6b` (4 commits)\n- **#10 Add a board overview** · PR #32 · `f7a8b9c..d0e1f2a` (1 commit)',
     '**Stopped at #8 Write the summary** · PR #33\n- 🔨 Build: 3 commits, unit tests 30/30 · u1\n- ❌ Review CHANGES REQUESTED on `c3d4e5f` · u2',
@@ -43,12 +43,12 @@ test('formatDigest for a run that stopped at its first story', () => {
   assert.ok(!text.includes('Still waiting'));
 });
 
-test('formatDigest when nothing was in Plan', () => {
-  assert.equal(formatDigest({ merged: [], stopped: null, waiting: [], blocked: [] }), '**Autopilot · nothing merged, Plan is empty**');
+test('formatDigest when nothing was in Plan or Spec', () => {
+  assert.equal(formatDigest({ merged: [], stopped: null, waiting: [], blocked: [] }), '**Autopilot · nothing merged, Plan and Spec are empty**');
 });
 
 test('formatDigest when a stopped story blocks the run', () => {
-  assert.equal(formatDigest({ merged: [], stopped: null, waiting: [{ number: 9, title: 'Generate the design' }], blocked: [{ number: 8, title: 'Write the summary', column: 'Review' }] }), [
+  assert.equal(formatDigest({ merged: [], stopped: null, waiting: [{ number: 9, title: 'Generate the design', column: 'Plan' }], blocked: [{ number: 8, title: 'Write the summary', column: 'Review' }] }), [
     '**Autopilot · nothing started: #8 Write the summary is still stopped in Review**',
     '**Still waiting in Plan:** #9 Generate the design',
   ].join('\n\n'));
@@ -96,4 +96,11 @@ test('mergedSince keeps the PRs merged during the run that close an issue, oldes
     { number: 32, body: 'no keyword', mergedAt: '2026-11-05T11:30:00Z' },
   ];
   assert.deepEqual(mergedSince(prs, '2026-11-05T10:00:00Z').map((p) => [p.number, p.issue]), [[31, 7], [33, 9]]);
+});
+
+test('formatDigest lists what waits per column, Plan first, as autopilot takes it', () => {
+  const waiting = [{ number: 11, title: 'C', column: 'Spec' }, { number: 9, title: 'A', column: 'Plan' }, { number: 10, title: 'B', column: 'Spec' }];
+  const text = formatDigest({ merged: [], stopped, waiting, blocked: [] });
+  assert.equal(text.split('\n\n')[0], '**Autopilot · nothing merged, stopped at #8 · 3 waiting**');
+  assert.ok(text.endsWith('**Still waiting in Plan:** #9 A\n\n**Still waiting in Spec:** #11 C, #10 B'));
 });

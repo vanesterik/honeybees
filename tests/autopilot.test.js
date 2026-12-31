@@ -97,6 +97,7 @@ test('autopilot reads the column with column, not with a check that exits 1 on e
 test('formatStopComment says where a story that did not move stands', () => {
   const advice = (column) => formatStopComment({ number: 8, reason: 'r', column }).split('\n\n').pop();
   assert.equal(advice('Plan'), 'Still in Plan. Revise the plan with /honeybees:plan 8, or move the story to Build to try it again as it is; the next /honeybees:autopilot continues from there.');
+  assert.equal(advice('Spec'), 'Still in Spec. Answer it with /honeybees:plan 8, after /honeybees:spec 8 if the spec has to change; the next /honeybees:autopilot continues from there.');
   assert.equal(advice('Review'), 'Still in Review. Review it again with /honeybees:review 8, or move it to Build to rework it; the next /honeybees:autopilot continues from there.');
 });
 
@@ -105,4 +106,24 @@ test('the plan skill treats a story as stopped by its label, whatever state its 
   assert.match(skill, /gh issue view <n> --json labels/);
   assert.match(skill, /^\| \*\*Spec\*\* or \*\*Plan\*\*, with the label `autopilot:stopped` \|/m);
   assert.match(skill, /gh issue edit <n> --remove-label autopilot:stopped/);
+});
+
+test('autopilot empties Plan before it takes a story from Spec, and hands that one to the planner', () => {
+  const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'autopilot', 'SKILL.md'), 'utf8');
+  assert.deepEqual([...skill.matchAll(/^pipeline\.js queue (\w+)$/gm)].map((match) => match[1]), ['Plan', 'Spec']);
+  assert.match(skill, /^\s*\| \*\*Spec\*\* \| Start the `honeybees:planner` agent/m);
+  assert.match(skill, /^\s*\| planner \| Plan \| Start the builder\. \|$/m);
+});
+
+test('a story whose planner stopped in Spec stays there and blocks the next run until it is answered', () => {
+  assert.equal(stopColumn('Spec'), 'Spec');
+  assert.deepEqual(stoppedPlan([{ number: 8, title: 'B', column: 'Spec' }]).blocked, [{ number: 8, title: 'B', column: 'Spec' }]);
+});
+
+test('a revised spec waits for approval in Backlog, where autopilot does not take it', () => {
+  const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'spec', 'SKILL.md'), 'utf8');
+  const post = skill.indexOf('gh issue edit <n> --body-file');
+  const back = skill.indexOf('status <n> Backlog');
+  assert.ok(back !== -1 && back < post);
+  assert.ok(skill.indexOf('status <n> Spec') > post);
 });
