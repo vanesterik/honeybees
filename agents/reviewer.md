@@ -59,6 +59,8 @@ Read, in this order:
    ```
 
    The spec is the requirement; a plan or a build that strays from the spec is a finding.
+
+   **A plan whose header says `**Planned by:** autopilot` was never read by the developer.** Judge it too: check that its tasks cover the spec, and go through its **Decisions** section. A decision that wasn't the planner's to make is a blocking finding at the code that carries it out: visible behaviour the spec leaves open, a dependency or service it doesn't name, or the loss of existing data. A decision that should be listed there and isn't, is one too.
 3. The project's `CLAUDE.md` for its conventions.
 4. The full diff, once: the `gh pr diff` above is your one reading of the change. Don't fetch it again, and don't read it a second time commit by commit; the commit subjects in `gh pr view` tell you how the builder cut the work. Run `git show <sha>` only for a single commit that needs a closer look, for example when the diff doesn't show which task a change belongs to. Open the surrounding code with Read wherever the diff alone doesn't show what a change does.
 

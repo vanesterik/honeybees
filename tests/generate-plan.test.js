@@ -122,6 +122,28 @@ test('planSource turns the body back into a source that renders the same body an
   assert.deepEqual(planTasks(source), planTasks(plan));
 });
 
+const autopilotPlan = `${plan.replace('**Skills:** python-patterns\n', '**Skills:** python-patterns\n**Planned by:** autopilot\n')}
+## Decisions
+
+- The flag is \`--dutch\`: it follows the existing \`--french\`.
+`;
+
+test('a plan by autopilot says so in its header, folds its decisions, and survives the round trip', () => {
+  const body = bodyFor({ planText: autopilotPlan });
+  assert.match(body, /\*\*Skills:\*\* python-patterns · \*\*Planned by:\*\* autopilot · \*\*Tasks:\*\* 2 · Closes #9/);
+  assert.match(body, /<summary>Decisions<\/summary>\n\n- The flag is `--dutch`/);
+  assert.equal(body.match(/Planned by/g).length, 1);
+  assert.equal(renderPlan({ source: planSource(body), specVersion: 2, number: 9 }), body);
+  assert.deepEqual(planTasks(planSource(body)), planTasks(plan));
+});
+
+test('it refuses a plan by autopilot that lists no decisions, and an unknown planner', () => {
+  const missing = /needs a "## Decisions" section/;
+  assert.match(refusal({ planText: autopilotPlan.replace(/## Decisions[\s\S]*$/, '') }), missing);
+  assert.match(refusal({ planText: autopilotPlan.replace(/## Decisions[\s\S]*$/, '## Decisions\n') }), missing);
+  assert.match(refusal({ planText: autopilotPlan.replace('by:** autopilot', 'by:** someone') }), /"\*\*Planned by:\*\* someone" is not a planner/);
+});
+
 test('a task without lines and a section after the last task survive the round trip', () => {
   const source = '**Builder:** sonnet\n**Skills:** none\n\n## Task 1: a\n\n## Task 2: b\n\nbody b\n\n### Step\n\nx\n\n## Self-review\n\nAll covered.\n';
   const body = renderPlan({ source, specVersion: 1, number: 3 });

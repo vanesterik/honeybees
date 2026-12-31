@@ -62,6 +62,10 @@ const splitPlan = (text) => {
   return { preamble, sections, tasks: sections.filter((section) => section.task) };
 };
 
+// Whether the plan has a filled "Decisions" section after its tasks: what the planner settled itself.
+const hasDecisions = (text) => splitPlan(text).sections
+  .some((section) => !section.task && /^Decisions$/i.test(section.title) && section.entries.some((entry) => entry.line.trim()));
+
 // The plan's tasks in order, each with the criteria of this spec it mentions (AC2, ...) and the files it names.
 const planTasks = (text) => splitPlan(text).tasks.map(({ title, entries }) => {
   const lines = [title, ...entries.map((entry) => entry.line)];
@@ -69,7 +73,9 @@ const planTasks = (text) => splitPlan(text).tasks.map(({ title, entries }) => {
   return { title, criteria: [...new Set(ids)], files: taskFiles(lines) };
 });
 
-// A field line of the preamble, such as **Builder:** haiku.
+// A field line of the preamble, such as **Builder:** haiku. **Planned by:** autopilot marks a plan the
+// developer has not approved; a plan of /honeybees:plan has no such line.
+const FIELDS = ['Builder', 'Skills', 'Planned by'];
 const FIELD = (name) => new RegExp(`^\\s*\\*\\*${name}:\\*\\*\\s*(.*?)\\s*$`);
 const planField = (text, name) => {
   const entry = splitPlan(text).preamble.find((e) => !e.code && FIELD(name).test(e.line));
@@ -96,17 +102,18 @@ const cell = (value) => String(value).replace(/\|/g, '\\|').trim();
 const folded = (summary, lines) => ['<details>', `<summary>${summary}</summary>`, '', ...(lines.length ? [...lines, ''] : []), '</details>'];
 
 // The PR body for a plan source: the marker, one header line, the task index, then the preamble (as
-// "Approach") and each task folded. The preamble's # title and its Builder and Skills lines are left out:
+// "Approach") and each task folded. The preamble's # title and its field lines are left out:
 // the PR has its own title, and the header line carries the fields.
 const renderPlan = ({ source, specVersion, number }) => {
   const { preamble, sections, tasks } = splitPlan(source);
   const builder = planField(source, 'Builder');
   const skills = skillList(planField(source, 'Skills'));
+  const plannedBy = planField(source, 'Planned by');
   const info = planTasks(source);
-  const approach = trimBlank(shift(preamble.filter((e) => !(heading(e) && heading(e)[1].length === 1) && !(!e.code && (FIELD('Builder').test(e.line) || FIELD('Skills').test(e.line)))), 0));
+  const approach = trimBlank(shift(preamble.filter((e) => !(heading(e) && heading(e)[1].length === 1) && !(!e.code && FIELDS.some((name) => FIELD(name).test(e.line)))), 0));
   const md = [
     '<!-- role:plan -->',
-    `**Spec:** v${specVersion} · **Builder:** ${builder} · **Skills:** ${skills.length ? skills.join(', ') : 'none'} · **Tasks:** ${tasks.length} · Closes #${number}`,
+    `**Spec:** v${specVersion} · **Builder:** ${builder} · **Skills:** ${skills.length ? skills.join(', ') : 'none'}${plannedBy ? ` · **Planned by:** ${plannedBy}` : ''} · **Tasks:** ${tasks.length} · Closes #${number}`,
     '',
     '| Task | Criteria | Files |',
     '| --- | --- | --- |',
@@ -117,13 +124,14 @@ const renderPlan = ({ source, specVersion, number }) => {
   return `${md.join('\n')}\n`;
 };
 
-// The plan source back from a PR body that renderPlan wrote: the Builder and Skills lines, the
+// The plan source back from a PR body that renderPlan wrote: the field lines, the
 // Approach as the preamble, and each folded section under a "## <title>" heading.
 const planSource = (body) => {
   const text = String(body || '').replace(/\r\n/g, '\n');
   const header = text.split('\n').find((line) => /^\*\*Spec:\*\*/.test(line)) || '';
   const value = (name) => (header.match(new RegExp(`\\*\\*${name}:\\*\\*\\s*([^·]+?)\\s*(?:·|$)`)) || [])[1] || null;
-  const out = [`**Builder:** ${value('Builder')}`, `**Skills:** ${value('Skills')}`];
+  const plannedBy = value('Planned by');
+  const out = [`**Builder:** ${value('Builder')}`, `**Skills:** ${value('Skills')}`, ...(plannedBy ? [`**Planned by:** ${plannedBy}`] : [])];
   // A section without lines folds to <summary>…</summary>, a blank line and </details>.
   for (const [, summary, content] of text.matchAll(/<details>\n<summary>(.*?)<\/summary>\n\n(?:<\/details>|([\s\S]*?)\n\n<\/details>)/g)) {
     if (summary === 'Approach') out.push('', content);
@@ -139,4 +147,4 @@ const mainRef = () => {
   return spawnSync('git', ['rev-parse', '--verify', '--quiet', 'origin/main'], { stdio: 'ignore' }).status === 0 ? 'origin/main' : 'main';
 };
 
-module.exports = { mainRef, withFences, heading, isTask, ownMentions, taskFiles, planTasks, planField, skillList, renderPlan, planSource };
+module.exports = { mainRef, withFences, heading, isTask, ownMentions, taskFiles, planTasks, planField, hasDecisions, skillList, renderPlan, planSource };
