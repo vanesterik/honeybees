@@ -26,3 +26,14 @@ test('init enables honeybees in a new project', () => {
   assert.equal(settings.extraKnownMarketplaces.honeybees.source.repo, 'vanesterik/honeybees');
   assert.match(read('CLAUDE.md'), /<!-- honeybees:workflow:start -->/);
 });
+
+test('init ignores artifacts/ and .env once, and leaves a pattern that covers .env alone', () => {
+  const lines = (text) => text.split('\n').filter((line) => line && !line.startsWith('#'));
+  const fresh = project({});
+  fresh.run();
+  assert.deepEqual(lines(fresh.read('.gitignore')), ['artifacts/', '.env']);
+  assert.deepEqual(fresh.run().changes, []);
+  const existing = project({ '.gitignore': 'node_modules/\n.env*\n' });
+  existing.run();
+  assert.deepEqual(lines(existing.read('.gitignore')), ['node_modules/', '.env*', 'artifacts/']);
+});

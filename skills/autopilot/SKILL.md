@@ -142,7 +142,9 @@ That ends the run. A story that stopped in Build is moved to **Plan** by `stop`,
 When both queues are empty, print the digest and end the run:
 
 ```bash
-pipeline.js digest --since <start> --markdown
+pipeline.js digest --since <start> --markdown --notify
 ```
+
+`--notify` also tells the developer on Slack, when the project has a webhook; `stop` does so by itself. A `Slack message not sent` warning changes nothing about the run: print it below the digest and go on.
 
 That is the whole output of a run that emptied the queues: the digest, nothing before or after it. Don't look into the branches, commits or code yourself: what the developer needs is in the digest.

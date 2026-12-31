@@ -52,9 +52,15 @@ if (claudeMd === null) {
 
 // 3. .gitignore
 const gitignore = read('.gitignore');
-if (gitignore === null || !gitignore.split(/\r?\n/).some((line) => line.trim().replace(/^\//, '') === 'artifacts/')) {
+const ignored = (gitignore || '').split(/\r?\n/).map((line) => line.trim().replace(/^\//, ''));
+const missing = [
+  { line: 'artifacts/', comment: 'honeybees test evidence (local only)', present: ['artifacts/'] },
+  { line: '.env', comment: 'local settings and secrets, such as HONEYBEES_SLACK_WEBHOOK_URL', present: ['.env', '.env*', '*.env'] },
+].filter(({ present }) => !present.some((pattern) => ignored.includes(pattern)));
+if (missing.length) {
   const base = gitignore === null ? '' : `${gitignore.replace(/\s*$/, '')}\n`;
-  write('.gitignore', `${base}\n# honeybees test evidence (local only)\nartifacts/\n`, gitignore === null ? 'created' : 'artifacts/ added');
+  const added = missing.map(({ line, comment }) => `\n# ${comment}\n${line}\n`).join('');
+  write('.gitignore', `${base}${added}`, gitignore === null ? 'created' : `${missing.map(({ line }) => line).join(' and ')} added`);
 }
 
 // 4. .claude/settings.json: register the marketplace and enable the plugin for this repo

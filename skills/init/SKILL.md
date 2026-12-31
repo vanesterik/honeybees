@@ -39,7 +39,7 @@ It creates or updates:
 | --- | --- |
 | `.claude/pipeline.json` | created from the template if missing |
 | `CLAUDE.md` | workflow section appended (between `honeybees:workflow` markers) if not there yet |
-| `.gitignore` | `artifacts/` added |
+| `.gitignore` | `artifacts/` and `.env` added |
 | `.claude/settings.json` | marketplace registered and plugin enabled for this repo, merged with existing settings |
 
 ### 3. Read the board
@@ -92,6 +92,7 @@ Report, without installing anything:
 - whether the `playwright-cli` skill is available (`test-user-story` drives the browser through it)
 - whether `integration.runCommand` runs (integration)
 - whether `pipeline.js unit-command` prints the quiet unit test command, and what a run of it printed: the totals, and how many lines
+- whether Slack messages are set up: `pipeline.js notify-test` sends one, and says so when `.env` has no `HONEYBEES_SLACK_WEBHOOK_URL`, which is optional
 - whether the start command brings the app up: only if the user agrees, run `test.start` and the health check once with a test `ISSUE=0`, then `test.stop`
 
 ### 6. Finish
