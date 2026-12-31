@@ -28,7 +28,8 @@
 //                                               (--check: only report, never merge or wait)
 //   pipeline.js reworks <issue> --since <time>  the builder's reworks on the issue since the time, and the limit, as JSON
 //   pipeline.js stop <issue> --reason <text> [--url <url>]
-//                                               label the issue autopilot:stopped, move it from Build to Plan, and comment why
+//                                               label the issue autopilot:stopped, move it from Build to Plan, and comment why;
+//                                               also on Slack when HONEYBEES_SLACK_WEBHOOK_URL is set in .env
 //   pipeline.js resume                          what an autopilot run does with stories earlier runs stopped at, as JSON:
 //                                               the one to resume, the labels cleared, and the stories that block the run
 //   pipeline.js test-kinds [integration|e2e|both]
@@ -36,9 +37,11 @@
 //                                               with a choice, keep only those blocks and set test.writablePaths to match
 //   pipeline.js unit-command                   the quiet unit test command of .claude/pipeline.json (unit.quietCommand):
 //                                               failures and totals only; exit 1 when the project has none yet
-//   pipeline.js digest --since <time> [--stopped <issue>] [--blocked] [--markdown]
+//   pipeline.js digest --since <time> [--stopped <issue>] [--blocked] [--markdown] [--notify]
 //                                               what an autopilot run merged, where it stopped and what waits in Plan and Spec, as JSON
-//                                               (--markdown: the digest /honeybees:autopilot prints)
+//                                               (--markdown: the digest /honeybees:autopilot prints; --notify: also tell Slack
+//                                               what a run that wasn't stopped merged)
+//   pipeline.js notify-test                     send a test message to Slack; exit 1 when it can't be sent
 //   pipeline.js specs [--all]                   the spec and criteria of the issues closed since the last /honeybees:test run
 //                                               (its merged test/<stamp> PR), with that time, as JSON; --all: of every closed issue
 //   pipeline.js new-story --title <t> --body-file <f>
@@ -50,6 +53,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const slack = require('./slack.js');
 
 const projectRoot = () => {
   if (process.env.CLAUDE_PROJECT_DIR) return process.env.CLAUDE_PROJECT_DIR;
@@ -937,7 +941,32 @@ const stop = (issueArg, reason, url) => {
   const { status: column } = issueColumn(number, loadConfig());
   const movedTo = stopColumn(column) !== column ? stopColumn(column) : null;
   if (movedTo) setStatus(number, movedTo);
-  return gh(['issue', 'comment', String(number), '--body', formatStopComment({ number, reason, url, movedTo, column })]);
+  const comment = gh(['issue', 'comment', String(number), '--body', formatStopComment({ number, reason, url, movedTo, column })]);
+  return { number, comment, reason, url, advice: stopAdvice(number, movedTo || column, Boolean(movedTo)) };
+};
+
+// Tells Slack, when the project has a webhook. The run's own work is done by now, so whatever goes wrong
+// here, also in making the message, is a warning on stderr.
+const notify = async (makeText) => {
+  try {
+    const url = slack.webhookUrl(root);
+    if (!url) return;
+    const { error } = await slack.send(url, makeText());
+    if (error) console.error(`Slack message not sent: ${error}`);
+  } catch (error) { console.error(`Slack message not sent: ${error.message}`); }
+};
+
+const notifyStopped = (stopped) => notify(() => {
+  const issue = ghJson(['issue', 'view', String(stopped.number), '--json', 'title,url']);
+  return slack.stoppedMessage({ ...stopped, title: issue.title, issueUrl: issue.url });
+});
+
+const notifyTest = async () => {
+  const url = slack.webhookUrl(root);
+  if (!url) die(`No ${slack.VARIABLE} in ${path.join(root, '.env')} or the environment`);
+  const { error } = await slack.send(url, 'Honeybees can post to this channel.');
+  if (error) die(`Slack message not sent: ${error}`);
+  console.log('Slack message sent');
 };
 
 // The stories earlier runs stopped at, and what this run does with them. A closed issue counts as Done.
@@ -1020,13 +1049,13 @@ const digest = (since, { stoppedArg, withBlocked } = {}) => {
   // Listed rather than searched: GitHub's search index can lag behind a merge seconds ago.
   // Commits are fetched per merged PR, not listed: gh asks for 100 commits with 100 authors
   // each, so `commits` on a 50-PR list exceeds GitHub's GraphQL limit of 500,000 nodes.
-  const prs = ghJson(['pr', 'list', '--state', 'merged', '--limit', '50', '--json', 'number,body,mergedAt']) || [];
+  const prs = ghJson(['pr', 'list', '--state', 'merged', '--limit', '50', '--json', 'number,url,body,mergedAt']) || [];
   const merged = mergedSince(prs, since)
     .map((p) => {
       const number = p.issue;
-      const issue = ghJson(['issue', 'view', String(number), '--json', 'title,state']);
+      const issue = ghJson(['issue', 'view', String(number), '--json', 'title,url,state']);
       const subjects = ghJson(['pr', 'view', String(p.number), '--json', 'commits']).commits.map((c) => c.messageHeadline);
-      return { number, title: issue.title, pr: { number: p.number }, range: mergedRange(subjects, log), issueClosed: issue.state === 'CLOSED' };
+      return { number, title: issue.title, url: issue.url, pr: { number: p.number, url: p.url }, range: mergedRange(subjects, log), issueClosed: issue.state === 'CLOSED' };
     });
   let stopped = null;
   const stoppedNumber = stoppedArg ? resolveIssue(stoppedArg) : null;
@@ -1125,14 +1154,18 @@ if (require.main === module) {
     else if (command === 'stop') {
       const reasonAt = args.indexOf('--reason');
       const urlAt = args.indexOf('--url');
-      console.log(stop(args[0], reasonAt === -1 ? undefined : args[reasonAt + 1], urlAt === -1 ? undefined : args[urlAt + 1]));
+      const stopped = stop(args[0], reasonAt === -1 ? undefined : args[reasonAt + 1], urlAt === -1 ? undefined : args[urlAt + 1]);
+      console.log(stopped.comment);
+      notifyStopped(stopped);
     }
     else if (command === 'resume') console.log(JSON.stringify(resume(), null, 2));
     else if (command === 'digest') {
       const at = (flag) => (args.indexOf(flag) === -1 ? undefined : args[args.indexOf(flag) + 1]);
       const result = digest(at('--since'), { stoppedArg: at('--stopped'), withBlocked: args.includes('--blocked') });
       console.log(args.includes('--markdown') ? formatDigest(result) : JSON.stringify(result, null, 2));
+      if (args.includes('--notify') && !result.stopped && !result.blocked.length) notify(() => slack.finishedMessage(result));
     }
+    else if (command === 'notify-test') notifyTest();
     else if (command === 'specs') console.log(JSON.stringify(specs({ all: args.includes('--all') }), null, 2));
     else if (command === 'new-story') {
       const at = (flag) => (args.indexOf(flag) === -1 ? undefined : args[args.indexOf(flag) + 1]);
@@ -1146,7 +1179,7 @@ if (require.main === module) {
     else if (command === 'unit-command') { const quiet = unitCommand(readConfig()); if (!quiet) die(NO_UNIT_COMMAND); console.log(quiet); }
     else if (command === 'test-kinds') console.log(JSON.stringify(testKinds(args[0])));
     else if (command === 'board') console.log(args.includes('--markdown') ? formatBoard(board()) : JSON.stringify(board(), null, 2));
-    else die('Commands: init | resolve | story | spec | check-spec | plan | plan-steps | builder | comments | pr | queue | check | column | status | port | board | merge | reworks | stop | resume | digest | unit-command | test-kinds | specs | new-story | new-epic | next-spec');
+    else die('Commands: init | resolve | story | spec | check-spec | plan | plan-steps | builder | comments | pr | queue | check | column | status | port | board | merge | reworks | stop | resume | digest | notify-test | unit-command | test-kinds | specs | new-story | new-epic | next-spec');
   } catch (error) {
     die(error.stderr ? String(error.stderr) : error.message);
   }
