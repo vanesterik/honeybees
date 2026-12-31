@@ -8,14 +8,20 @@ const { execFileSync } = require('child_process');
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const planSkill = read('skills/plan/SKILL.md');
+const planSteps = read('skills/plan/references/writing-plan.md');
 const builder = read('agents/builder.md');
 
-const message = (n) => planSkill.match(/^git commit --allow-empty -m "(.+)"$/m)[1].replace('<n>', n);
+const planCommit = (text) => text.match(/^git commit --allow-empty -m "(.+)"$/m)[1];
+const message = (n) => planCommit(planSteps).replace('<n>', n);
 // The builder's command that finds the plan commit again, for story n and the whole history.
 const lookup = (text, n) => text.match(/\$\((git log [^)\n]*--grep='[^'\n]+') origin\/main\.\.HEAD\)/)[1].replace('<n>', n);
 
 test('the plan commit is a Conventional Commit, so a project with commitlint accepts it', () => {
   assert.match(message(42), /^chore: [a-z].*#42$/);
+});
+
+test('a stopped story starts over from the same plan commit', () => {
+  assert.equal(planCommit(planSkill), planCommit(planSteps));
 });
 
 const repository = (t) => {

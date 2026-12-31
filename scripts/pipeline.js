@@ -12,6 +12,8 @@
 //   pipeline.js comments <issue> <role>         latest <!-- role:<role> --> post on the issue's PR, as JSON; build is
 //                                               the latest build result and rework the latest rework, both role:build
 //   pipeline.js plan <issue>                    the plan source (plan.md) from the draft PR's body, as markdown
+//   pipeline.js plan-steps                      how a plan is written and posted, as markdown: the steps /honeybees:plan and the
+//                                               planner share, with the plugin's path filled in
 //   pipeline.js builder <issue>                 how to start the builder: the plan's model (sonnet for rework) and skills, as JSON
 //   pipeline.js pr <issue>                      the open PR for the issue (number, url, branch, head SHA, draft), as JSON
 //   pipeline.js queue <Column>                  issues of this repo in a board column, as JSON
@@ -372,6 +374,16 @@ const formatBoard = ({ columns, warnings }) => {
     if (merged.length) blocks.push(`Close ${merged.join(', ')} by hand, with a comment saying which pull request delivered it and how each acceptance criterion was met.`);
   }
   return blocks.join('\n\n');
+};
+
+// ---------- the steps of writing a plan ----------
+
+// The shared steps, with this plugin's path in every command: the paths Claude Code fills in for a skill
+// or an agent are not filled in for a file they read.
+const planSteps = () => {
+  const plugin = path.join(__dirname, '..');
+  return fs.readFileSync(path.join(plugin, 'skills', 'plan', 'references', 'writing-plan.md'), 'utf8')
+    .replaceAll('<plugin>', plugin);
 };
 
 // ---------- the builder's model and skills ----------
@@ -1089,6 +1101,7 @@ if (require.main === module) {
       const { planSource } = require(path.join(__dirname, '..', 'skills', 'plan', 'references', 'plan-tasks.js'));
       process.stdout.write(planSource(entry.body));
     }
+    else if (command === 'plan-steps') process.stdout.write(planSteps());
     else if (command === 'builder') console.log(JSON.stringify(builder(args[0])));
     else if (command === 'comments') console.log(JSON.stringify(comments(args[0], args[1]), null, 2));
     else if (command === 'pr') console.log(JSON.stringify(pr(args[0]), null, 2));
@@ -1127,10 +1140,10 @@ if (require.main === module) {
     else if (command === 'unit-command') { const quiet = unitCommand(readConfig()); if (!quiet) die(NO_UNIT_COMMAND); console.log(quiet); }
     else if (command === 'test-kinds') console.log(JSON.stringify(testKinds(args[0])));
     else if (command === 'board') console.log(args.includes('--markdown') ? formatBoard(board()) : JSON.stringify(board(), null, 2));
-    else die('Commands: init | resolve | story | spec | check-spec | plan | builder | comments | pr | queue | check | column | status | port | board | merge | reworks | stop | resume | digest | unit-command | test-kinds | specs | new-story | new-epic | next-spec');
+    else die('Commands: init | resolve | story | spec | check-spec | plan | plan-steps | builder | comments | pr | queue | check | column | status | port | board | merge | reworks | stop | resume | digest | unit-command | test-kinds | specs | new-story | new-epic | next-spec');
   } catch (error) {
     die(error.stderr ? String(error.stderr) : error.message);
   }
 }
 
-module.exports = { roleComment, builderChoice, epicStories, nextUnspecified, epicDone, epicWarnings, unitCommand, lastTestRun, shippedSpecs, withTestKinds, testKindsOf, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, stoppedNumbers, boardWarnings, formatBoard, compareComment, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };
+module.exports = { planSteps, roleComment, builderChoice, epicStories, nextUnspecified, epicDone, epicWarnings, unitCommand, lastTestRun, shippedSpecs, withTestKinds, testKindsOf, reviewVerdict, reworkOf, parseCriteria, specOf, resolveIssue, latestRoleComment, columnReport, commitOf, outsidePaths, COLUMNS, boardColumns, closedWorkflowWarning, prForIssue, boardStatus, specVersion, closesIssue, latestResult, nextStep, stoppedNumbers, boardWarnings, formatBoard, compareComment, checksState, mergeDecision, mergedRange, reworksSince, maxReworks, stoppedPlan, stopColumn, formatStopComment, allRunResults, formatDigest, parseChecksOutput, mergeArgs, mergeOutcome, mergedSince, branchCleanup, columnRead };
