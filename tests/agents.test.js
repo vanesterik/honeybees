@@ -13,6 +13,21 @@ test('the builder and the tester are pinned to sonnet', () => {
   assert.equal(modelOf('tester'), 'sonnet');
 });
 
+test('the planner inherits the session model, like the plans written with the developer', () => {
+  assert.equal(modelOf('planner'), 'inherit');
+});
+
+test('the planner writes its plan with the shared steps, marks it as its own, and names every reason to stop', () => {
+  const text = agent('planner');
+  assert.match(text, /pipeline\.js" plan-steps$/m);
+  assert.match(text, /`\*\*Planned by:\*\* autopilot`/);
+  for (const reason of ['Visible behaviour', 'A new dependency or service', 'Loss of data', 'A contradiction']) assert.ok(text.includes(`**${reason}`), reason);
+});
+
+test('the reviewer judges the decisions of a plan the developer never read', () => {
+  assert.match(agent('reviewer'), /`\*\*Planned by:\*\* autopilot` was never read by the developer/);
+});
+
 test('the reviewer inherits the session model, and says why', () => {
   assert.equal(modelOf('reviewer'), 'inherit');
   assert.match(agent('reviewer'), /`model: inherit` on purpose/);
@@ -57,7 +72,7 @@ test('the reviewer can load skills, and judges the code against its pattern skil
 });
 
 test('every agent stays in the checkout it started in', () => {
-  for (const name of ['builder', 'reviewer', 'tester']) {
+  for (const name of ['planner', 'builder', 'reviewer', 'tester']) {
     assert.match(agent(name), /\*\*Work in the checkout you started in\.\*\*/, name);
     assert.match(agent(name), /never set `CLAUDE_PROJECT_DIR`/, name);
   }

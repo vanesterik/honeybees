@@ -4,13 +4,14 @@
 // - every AC<n> the plan mentions is a criterion of that spec, unless it names another story's ("#15 AC7")
 // - **Builder:** is haiku or sonnet; haiku only for a small plan (HAIKU_TASKS tasks, HAIKU_FILES files at most)
 // - **Skills:** names pattern skills installed for the user (~/.claude/skills) or the project (.claude/skills), or none
+// - **Planned by:** is autopilot or absent; a plan by autopilot lists what it settled itself under "## Decisions"
 // - a body over GitHub's size limit is refused, never trimmed
 // - with --handover, the tasks must match the branch's commits since main, one commit per task
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { mainRef, ownMentions, planTasks, planField, skillList, renderPlan } = require('./plan-tasks');
+const { mainRef, ownMentions, planTasks, planField, hasDecisions, skillList, renderPlan } = require('./plan-tasks');
 
 const LIMIT = 65000;
 const BUILDERS = ['haiku', 'sonnet'];
@@ -67,6 +68,10 @@ const installed = (name) => [path.join(os.homedir(), '.claude', 'skills'), path.
 const missing = skills.filter((name) => !installed(name));
 if (missing.length) fail(`${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} not installed in ~/.claude/skills or .claude/skills; name pattern skills that are, or none`);
 
+const plannedBy = planField(planText, 'Planned by');
+if (plannedBy !== null && plannedBy !== 'autopilot') fail(`"**Planned by:** ${plannedBy}" is not a planner; write autopilot, or leave the line out of a plan the developer approves`);
+if (plannedBy && !hasDecisions(planText)) fail('a plan by autopilot needs a "## Decisions" section after the last task: every decision the spec leaves open that you made, with why, or "None."');
+
 const body = renderPlan({ source: planText, specVersion: story.specVersion || 1, number: story.number });
 if (body.length > LIMIT) fail(`the body is ${body.length} characters, over GitHub's limit of ${LIMIT}; split the story with the developer`);
 
@@ -79,4 +84,4 @@ if (atHandover) {
 
 const bodyPath = path.join(dir, 'plan-body.md');
 fs.writeFileSync(bodyPath, body);
-console.log(JSON.stringify({ body: bodyPath, specVersion: story.specVersion || 1, tasks: tasks.length, files: files.length, builder, skills, ...(atHandover ? { commits } : {}) }));
+console.log(JSON.stringify({ body: bodyPath, specVersion: story.specVersion || 1, tasks: tasks.length, files: files.length, builder, skills, ...(plannedBy ? { plannedBy } : {}), ...(atHandover ? { commits } : {}) }));

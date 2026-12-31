@@ -47,7 +47,7 @@ The first prints the column as `status`; the second the PR and whether it is a d
 node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" plan-steps
 ```
 
-It prints the steps from the spec to a plan in the draft PR: read, write the plan, generate the body, open or update the draft PR. Follow all of them. A real choice the spec leaves open is the developer's: ask in this conversation before you write it into the plan.
+It prints the steps from the spec to a plan in the draft PR: read, write the plan, generate the body, open or update the draft PR. Follow all of them. A real choice the spec leaves open is the developer's: ask in this conversation before you write it into the plan. Leave out a `**Planned by:** autopilot` line that an earlier plan has: it marks a plan you haven't approved with the developer.
 
 ### 3. Approval, then the move
 
