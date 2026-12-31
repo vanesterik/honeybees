@@ -35,7 +35,7 @@ test('the reviewer inherits the session model, and says why', () => {
 
 test('the README names the model of every role', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
-  for (const name of ['builder', 'reviewer', 'tester']) {
+  for (const name of ['planner', 'builder', 'reviewer', 'tester']) {
     const row = readme.split('\n').find((line) => line.startsWith('|') && line.includes(`\`honeybees:${name}\``) && /sonnet|inherit/.test(line));
     assert.ok(row, `no model row for honeybees:${name}`);
     assert.ok(row.includes(modelOf(name)), `the README row for ${name} doesn't name ${modelOf(name)}`);
