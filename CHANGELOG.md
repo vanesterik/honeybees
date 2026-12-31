@@ -4,6 +4,20 @@ All notable changes to Honeybees. The version is the one in `.claude-plugin/plug
 
 Versions after 0.22.0 are generated from the commits. 0.22.0 was written by hand, and the versions before it were reconstructed from the git history. Versions the history doesn't mark (0.4.0 to 0.8.0, 0.10.0) are folded into the next one it does.
 
+## [0.22.2](https://github.com/vanesterik/honeybees/compare/v0.22.1...v0.22.2) (2026-12-31)
+
+### Features
+
+* add a planner agent ([370fb8c](https://github.com/vanesterik/honeybees/commit/370fb8ca3e0eded6d0ea0e0038daf43655c11073))
+* let autopilot plan the stories in Spec ([a31ca52](https://github.com/vanesterik/honeybees/commit/a31ca529b4db4874f47a8f6202fbc5106e44a3f0))
+* report to Slack when autopilot stops or finishes ([802714a](https://github.com/vanesterik/honeybees/commit/802714a47b79f143622017fac05c5c322b85dd6a))
+
+### Bug Fixes
+
+* keep every agent in the checkout it started in ([940f9cd](https://github.com/vanesterik/honeybees/commit/940f9cd4cebf6b08d522db7a6f1be55a54c9349b))
+* send a stopped story in Plan to its plan, also when its PR is a draft ([893ae1a](https://github.com/vanesterik/honeybees/commit/893ae1abfebf69c08a805a0e80e0ce076da3d2bd))
+* take the stopped label off when a partly built story is planned again ([1d43e87](https://github.com/vanesterik/honeybees/commit/1d43e8788d187e4f27e41b1065c4c6005bbea5d4))
+
 ## [0.22.1](https://github.com/vanesterik/honeybees/compare/v0.22.0...v0.22.1) (2026-12-21)
 
 ### Bug Fixes
