@@ -34,8 +34,8 @@ It prints the column as `status`, and exits non-zero only for an issue that isn'
 
 | Column | Action |
 | --- | --- |
-| **Backlog**, or not on the board | A new spec. |
-| **Spec** | A revision, or a posted spec waiting for approval. |
+| **Backlog**, or not on the board | A new spec, or a posted one waiting for approval. |
+| **Spec** | A revision of an approved spec. |
 | **Plan** or later | Stop. A plan was written against this spec. To change it, the developer moves the issue back to **Spec**, and the plan is written again with `/honeybees:plan` afterwards. |
 
 ### 2. Read what exists
@@ -87,6 +87,12 @@ node "${CLAUDE_SKILL_DIR}/references/generate-spec.js" artifacts/<n>-<slug>/spec
 It writes `artifacts/<n>-<slug>/body.md` with the `<!-- role:spec v<n> -->` marker, and refuses a missing, empty or misplaced section, criteria with gaps, a criterion named but not defined, and a body over GitHub's limit. Fix the draft, not `body.md`. If it prints `"large": true`, don't post until the developer has chosen whether to split (unless they already chose to keep it whole).
 
 ### 5. Post and verify
+
+**Revising a story in Spec:** move it to Backlog before you post. Autopilot plans and builds what is in **Spec**, so a version the developer hasn't approved must not be there. Their approval moves it back (step 6).
+
+```bash
+node "${CLAUDE_SKILL_DIR}/../../scripts/pipeline.js" status <n> Backlog
+```
 
 ```bash
 gh issue edit <n> --body-file artifacts/<n>-<slug>/body.md

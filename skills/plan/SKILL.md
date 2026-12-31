@@ -34,12 +34,20 @@ The first prints the column as `status`; the second the PR and whether it is a d
 
 | Column | Action |
 | --- | --- |
-| **Spec** or **Plan**, with the label `autopilot:stopped` | A story autopilot stopped, whether its PR is a draft (the builder stopped partway) or ready. Rewrite the plan; on approval the build starts over (step 3). |
+| **Spec** or **Plan**, with the label `autopilot:stopped` | A story autopilot stopped, whether it has no PR yet (the planner has a question), a draft (the builder stopped partway) or a ready one. Read why it stopped (below), then write the plan, or rewrite the posted one; on approval the build starts over (step 3). |
 | **Spec** | A new plan, or a revision of a posted one waiting for approval (the draft PR exists). |
 | **Plan**, PR a draft | A revision of an approved plan: the developer asked for it. Rewrite it; it goes back to them for approval. |
 | **Plan**, PR ready | A stopped story whose label was taken off by hand. The same as with the label. |
 | **Backlog** | Stop: the story has no approved spec. The next step is `/honeybees:spec <n>`. |
 | **Build** or later | Stop: the build has started. |
+
+**Why a stopped story stopped** is in its newest comment that starts with `<!-- autopilot:stopped -->`:
+
+```bash
+gh issue view <n> --comments
+```
+
+In **Spec**, it is the planner's question. Put it to the developer before you write the plan. If the answer changes what the story does, the spec has to say so: they revise it with `/honeybees:spec <n>` first, and this skill runs again after it.
 
 ### 2. Write and post the plan
 

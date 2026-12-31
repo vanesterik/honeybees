@@ -37,7 +37,7 @@
 //   pipeline.js unit-command                   the quiet unit test command of .claude/pipeline.json (unit.quietCommand):
 //                                               failures and totals only; exit 1 when the project has none yet
 //   pipeline.js digest --since <time> [--stopped <issue>] [--blocked] [--markdown]
-//                                               what an autopilot run merged, where it stopped and what waits in Plan, as JSON
+//                                               what an autopilot run merged, where it stopped and what waits in Plan and Spec, as JSON
 //                                               (--markdown: the digest /honeybees:autopilot prints)
 //   pipeline.js specs [--all]                   the spec and criteria of the issues closed since the last /honeybees:test run
 //                                               (its merged test/<stamp> PR), with that time, as JSON; --all: of every closed issue
@@ -911,6 +911,7 @@ const stopColumn = (column) => (column === 'Build' ? 'Plan' : column);
 const stopAdvice = (number, column, moved) => {
   const next = 'the next /honeybees:autopilot continues from there.';
   if (column === 'Plan') return `${moved ? 'Moved to Plan' : 'Still in Plan'}. Revise the plan with /honeybees:plan ${number}, or move the story to Build to try it again as it is; ${next}`;
+  if (column === 'Spec') return `Still in Spec. Answer it with /honeybees:plan ${number}, after /honeybees:spec ${number} if the spec has to change; ${next}`;
   if (column === 'Review') return `Still in Review. Review it again with /honeybees:review ${number}, or move it to Build to rework it; ${next}`;
   return `Move the story to Build to try again, or finish it with /honeybees:build ${number} and /honeybees:review ${number}; ${next}`;
 };
@@ -977,6 +978,9 @@ const formatMerged = ({ number, title, pr, range, issueClosed }) => [
   ...(issueClosed === false ? ['issue still open'] : []),
 ].join(' · ');
 
+// The columns autopilot takes stories from, in its order.
+const QUEUES = ['Plan', 'Spec'];
+
 const digestHeader = ({ merged, stopped, waiting, blocked }) => {
   if (blocked.length) {
     const { number, title, column } = blocked[0];
@@ -984,7 +988,7 @@ const digestHeader = ({ merged, stopped, waiting, blocked }) => {
   }
   const parts = [merged.length ? `${merged.length} merged` : 'nothing merged'];
   if (stopped) parts[0] += `, stopped at #${stopped.number}`;
-  else if (!merged.length) parts[0] += ', Plan is empty';
+  else if (!merged.length) parts[0] += ', Plan and Spec are empty';
   if (stopped && waiting.length) parts.push(`${waiting.length} waiting`);
   return `**Autopilot · ${parts.join(' · ')}**`;
 };
@@ -998,7 +1002,9 @@ const formatDigest = ({ merged, stopped, waiting, blocked }) => [
       ...stopped.results.map((result) => `- ${result.line} · ${result.url}`)].join('\n'),
     `**Column:** ${stopped.column || 'not on the board'}${stopped.next ? ` → ${formatNext(stopped.next)}` : ''}`,
   ] : []),
-  ...(waiting.length ? [`**Still waiting in Plan:** ${waiting.map(({ number, title }) => `#${number} ${title}`).join(', ')}`] : []),
+  ...QUEUES.map((name) => [name, waiting.filter((story) => story.column === name)])
+    .filter(([, stories]) => stories.length)
+    .map(([name, stories]) => `**Still waiting in ${name}:** ${stories.map(({ number, title }) => `#${number} ${title}`).join(', ')}`),
 ].join('\n\n');
 
 // The merged PRs of the run that close an issue, oldest first, each with its issue number.
@@ -1034,8 +1040,8 @@ const digest = (since, { stoppedArg, withBlocked } = {}) => {
     stopped = { number: stoppedNumber, title, pr, results, column, next: nextStep({ number: stoppedNumber, column, stopped: true, pr, latest: latestResult(entries) }) };
   }
   const waiting = boardIssues(config)
-    .filter((item) => item.status === 'Plan' && item.content.number !== stoppedNumber)
-    .map((item) => ({ number: item.content.number, title: item.content.title }));
+    .filter((item) => QUEUES.includes(item.status) && item.content.number !== stoppedNumber)
+    .map((item) => ({ number: item.content.number, title: item.content.title, column: item.status }));
   const blocked = withBlocked ? stoppedPlan(stoppedStories(config)).blocked : [];
   return { merged, stopped, waiting, blocked };
 };
